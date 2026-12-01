@@ -39,8 +39,8 @@ What the package is:
 - **The agent as a LaunchAgent**: the launch script, its plist and an
   installer, which were this repository's whole content before the package.
 - **A Developer ID signature** on every released binary, hardened runtime on
-  and timestamped, under a stable identifier: `org.forkcloser.ssh`,
-  `org.forkcloser.ssh-keygen` and so on, where the linker's own ad-hoc
+  and timestamped, under a stable identifier: `org.packcloser.ssh`,
+  `org.packcloser.ssh-keygen` and so on, where the linker's own ad-hoc
   signature carries the file name. An agent's peer check (taciturn's) binds a
   binary by code requirement, anchor apple generic, the team's OU and that
   identifier; the cdhash in the agent's log identifies the build that asked.
@@ -169,7 +169,7 @@ sha256sum -c checksums.txt
 ```
 
 Every binary in the archive is signed with the Developer ID, hardened
-runtime, timestamped, identified as `org.forkcloser.<name>`:
+runtime, timestamped, identified as `org.packcloser.<name>`:
 
 ```sh
 codesign -dvv bin/ssh
@@ -188,11 +188,11 @@ com.apple.quarantine` removes it.
 ## The agent
 
 ```bash
-ssh-agent-install              # ~/Library/LaunchAgents/org.forkcloser.ssh_agent.plist, started
+ssh-agent-install              # ~/Library/LaunchAgents/org.packcloser.ssh_agent.plist, started
 ssh-agent-install uninstall    # stop and remove; GUI applications have no agent until the next login
 ```
 
-Shells take `SSH_AUTH_SOCK` from `~/.ssh/org.forkcloser.agent.env`, which
+Shells take `SSH_AUTH_SOCK` from `~/.ssh/org.packcloser.agent.env`, which
 the launch script writes at every start of the agent (mode 0600, one
 `export` line naming the socket it serves), so a socket renamed by an
 upgrade is invisible to them. The installer makes every rc it knows source
@@ -200,14 +200,13 @@ that file, `~/.zshrc`, `~/.bashrc` and `~/.profile`, each once, guarded so a
 shell started before the agent's first run does not complain, and says so:
 open a new shell or source the file. A `~/.bash_profile` or `~/.bash_login`
 that exists gets the line as well, since a bash login shell that finds one
-reads neither `~/.profile` nor `~/.bashrc`; neither is created. An rc
-carrying the fixed `export` of an earlier install has it replaced.
+reads neither `~/.profile` nor `~/.bashrc`; neither is created.
 `uninstall` removes the lines and the file.
 An rc the installer cannot write, of mode 0444 or linked into a read-only store, does not
 stop it: the agent is installed, the other files are written, and the closing line names the
 one that was not, with the line to add there by hand.
 
-The agent listens on `~/.ssh/org.forkcloser.agent.sock`, foreground under
+The agent listens on `~/.ssh/org.packcloser.agent.sock`, foreground under
 launchd, restarted by it. The plist points at the launch script by the
 package's own path, since launchd starts it with HOME and the system PATH
 only, nothing a tool manager's proxy could resolve itself with; after an
@@ -220,7 +219,7 @@ agent. An application already running keeps the value it started with until
 relaunched.
 
 The agent writes one line for every signature it is asked for, given or
-refused, to `~/Library/Logs/org.forkcloser.ssh_agent/stderr.log`, where
+refused, to `~/Library/Logs/org.packcloser.ssh_agent/stderr.log`, where
 OpenSSH's agent records nothing of a signature it gives
 (`patches/agent-log.patch`):
 
@@ -279,7 +278,7 @@ launchctl enable gui/$(id -u)/com.openssh.ssh-agent    # undo, from the next log
 ## The server
 
 Off by default: nothing listens until you say so. `sshd-install` runs the
-package's `sshd` as a user LaunchAgent, `org.forkcloser.sshd`, as you, never
+package's `sshd` as a user LaunchAgent, `org.packcloser.sshd`, as you, never
 as root:
 
 ```bash
@@ -303,16 +302,16 @@ What that means:
 - **Port 22, no sudo.** macOS lets a user bind port 22 on the any-address
   (`0.0.0.0` and `::`), and refuses a specific address; the shipped config
   binds the any-address for that reason.
-- **The host key** lives under `${XDG_STATE_HOME:-~/.local/state}/org.forkcloser.sshd/`,
+- **The host key** lives under `${XDG_STATE_HOME:-~/.local/state}/org.packcloser.sshd/`,
   outside the package directory, so a package update keeps the server's
   identity; `sshd-install` after an update moves the server onto the new
   package path.
-- **The log** is `~/Library/Logs/org.forkcloser.sshd/sshd.log`: every
+- **The log** is `~/Library/Logs/org.packcloser.sshd/sshd.log`: every
   connection to port 22, a login or a scan, at `LogLevel INFO`. Nothing
   bounds it while the server runs. `sshd-install`, which is run again at
   every package update, sets it aside as `sshd.log.1` when it is past 4 MB,
   replacing the one before. Between two runs, every process that writes it
-  opens it for appending, so `: > ~/Library/Logs/org.forkcloser.sshd/sshd.log`
+  opens it for appending, so `: > ~/Library/Logs/org.packcloser.sshd/sshd.log`
   empties it under a running server; a rename sets it aside for the
   connections that follow, each of which opens the file itself.
 - **TCC.** A session runs with the server's privacy permissions: to read

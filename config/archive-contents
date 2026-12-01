@@ -24,12 +24,12 @@ drwxr-xr-x libexec
 drwxr-xr-x sbin
 -rwxr-xr-x sbin/sshd
 drwxr-xr-x share
-drwxr-xr-x share/forkcloser
--rw-r--r-- share/forkcloser/org.forkcloser.ssh_agent.plist
--rw-r--r-- share/forkcloser/org.forkcloser.sshd.plist
 drwxr-xr-x share/licenses
 -rw-r--r-- share/licenses/NOTICES
 -rw-r--r-- share/licenses/libcbor
 -rw-r--r-- share/licenses/libfido2
 -rw-r--r-- share/licenses/libressl
 -rw-r--r-- share/licenses/openssh
+drwxr-xr-x share/packcloser
+-rw-r--r-- share/packcloser/org.packcloser.ssh_agent.plist
+-rw-r--r-- share/packcloser/org.packcloser.sshd.plist

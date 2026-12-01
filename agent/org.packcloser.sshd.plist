@@ -3,10 +3,17 @@
 <plist version="1.0">
     <dict>
         <key>Label</key>
-        <string>org.forkcloser.ssh_agent</string>
+        <string>org.packcloser.sshd</string>
         <key>ProgramArguments</key>
         <array>
-            <string>{LAUNCH_SCRIPT}</string>
+            <string>{SSHD}</string>
+            <string>-D</string>
+            <string>-f</string>
+            <string>{CONFIG}</string>
+            <string>-h</string>
+            <string>{HOSTKEY}</string>
+            <string>-E</string>
+            <string>{LOG_DIR}/sshd.log</string>
         </array>
         <key>RunAtLoad</key>
         <true/>

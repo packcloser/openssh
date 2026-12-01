@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # Install this package's ssh-agent as a user LaunchAgent: writes
-# ~/Library/LaunchAgents/org.forkcloser.ssh_agent.plist pointing at the
+# ~/Library/LaunchAgents/org.packcloser.ssh_agent.plist pointing at the
 # launch script, bootstraps it, and makes every shell rc it knows source
-# ~/.ssh/org.forkcloser.agent.env, which the launch script writes at every
+# ~/.ssh/org.packcloser.agent.env, which the launch script writes at every
 # start. Apple's agent is left alone: it listens on its own socket and
 # nothing reaches it once SSH_AUTH_SOCK is ours.
 #
@@ -17,21 +17,18 @@
 
 set -euo pipefail
 
-label='org.forkcloser.ssh_agent'
+label='org.packcloser.ssh_agent'
 plist="${HOME}/Library/LaunchAgents/${label}.plist"
-logs="${HOME}/Library/Logs/org.forkcloser.ssh_agent"
+logs="${HOME}/Library/Logs/org.packcloser.ssh_agent"
 domain="gui/$(id -u)"
 # The line as it goes into each rc, unexpanded: the rc keeps tracking $HOME.
 # Guarded, so a shell started before the agent's first run, or after an
 # uninstall that left the rc, does not complain at every prompt. The env
 # file names the socket; this line never does, so a rename is invisible here.
-env_file="${HOME}/.ssh/org.forkcloser.agent.env"
+env_file="${HOME}/.ssh/org.packcloser.agent.env"
 # shellcheck disable=SC2016 # the line is for the shell that reads it
-rc_line='[ -r "$HOME/.ssh/org.forkcloser.agent.env" ] && . "$HOME/.ssh/org.forkcloser.agent.env"'
-rc_mark='# forkcloser/openssh: the agent the LaunchAgent runs'
-# What earlier installs wrote: a fixed export, replaced wherever it is found.
-# shellcheck disable=SC2016 # the line is for the shell that reads it
-old_line='export SSH_AUTH_SOCK="$HOME/.ssh/org.forkcloser.agent.sock"'
+rc_line='[ -r "$HOME/.ssh/org.packcloser.agent.env" ] && . "$HOME/.ssh/org.packcloser.agent.env"'
+rc_mark='# packcloser/openssh: the agent the LaunchAgent runs'
 # Every rc a shell of this account may read, not the login shell's alone:
 # the one picked by $SHELL left the others without the variable.
 rcs=("${HOME}/.zshrc" "${HOME}/.bashrc" "${HOME}/.profile")
@@ -54,7 +51,7 @@ done
 strip_lines() {
   local copy status=0
   copy="$(mktemp "${TMPDIR:-/tmp}/ssh-agent-install.XXXXXX")"
-  grep -avxF -e "${rc_mark}" -e "${rc_line}" -e "${old_line}" -- "$1" > "${copy}" || status=$?
+  grep -avxF -e "${rc_mark}" -e "${rc_line}" -- "$1" > "${copy}" || status=$?
   if [ "${status}" -gt 1 ]; then
     rm -f "${copy}"
     echo "ssh-agent-install: could not copy $1, left as it is" >&2
@@ -86,20 +83,17 @@ if [ "${1:-}" = 'uninstall' ]; then
   # applications: gone with the agent, when it is this agent's socket and
   # not another HOME's. launchd's own value (Apple's socket) is back at the
   # next login.
-  if [ "$(launchctl getenv SSH_AUTH_SOCK 2> /dev/null)" = "${HOME}/.ssh/org.forkcloser.agent.sock" ]; then
+  if [ "$(launchctl getenv SSH_AUTH_SOCK 2> /dev/null)" = "${HOME}/.ssh/org.packcloser.agent.sock" ]; then
     launchctl unsetenv SSH_AUTH_SOCK 2> /dev/null || true
   fi
   rm -f "${env_file}"
   cleaned=()
   kept=()
-  exporting=()
   for rc in "${rcs[@]}"; do
-    if [ -f "${rc}" ] && grep -qxF -e "${rc_line}" -e "${old_line}" -- "${rc}"; then
+    if [ -f "${rc}" ] && grep -qxF -- "${rc_line}" "${rc}"; then
       if can_write "${rc}"; then
         strip_lines "${rc}"
         cleaned+=("${rc}")
-      elif grep -qxF -- "${old_line}" "${rc}"; then
-        exporting+=("${rc}")
       else
         kept+=("${rc}")
       fi
@@ -107,11 +101,9 @@ if [ "${1:-}" = 'uninstall' ]; then
   done
   said="removed ${label}"
   [ "${#cleaned[@]}" -eq 0 ] || said="${said} and the agent line from ${cleaned[*]}; open a new shell"
-  # Of the two lines an rc may be left with: this install's is guarded, and
-  # sources nothing once the env file is gone; an earlier install's export
-  # is not, and goes on naming a socket nothing serves.
+  # The line an rc may be left with is guarded, and sources nothing once
+  # the env file is gone.
   [ "${#kept[@]}" -eq 0 ] || said="${said}; ${kept[*]} cannot be written and keeps the agent line, which does nothing now: take it out by hand"
-  [ "${#exporting[@]}" -eq 0 ] || said="${said}; ${exporting[*]} cannot be written and still sets SSH_AUTH_SOCK, to a socket that is gone: take this line out by hand: ${old_line}"
   echo "${said}"
   exit 0
 fi
@@ -146,15 +138,11 @@ chmod 0700 "${logs}"
 launchctl bootout "${domain}/${label}" 2> /dev/null || true
 
 sed -e "s|{LAUNCH_SCRIPT}|${script}|" -e "s|{LOG_DIR}|${logs}|" \
-  "${self}/../share/forkcloser/${label}.plist" > "${plist}"
+  "${self}/../share/packcloser/${label}.plist" > "${plist}"
 
 launchctl bootstrap "${domain}" "${plist}"
 
-# An rc that carries the fixed export of an earlier install has it replaced.
 for rc in ${todo[@]+"${todo[@]}"}; do
-  if [ -f "${rc}" ] && grep -qxF -- "${old_line}" "${rc}"; then
-    strip_lines "${rc}"
-  fi
   printf '\n%s\n%s\n' "${rc_mark}" "${rc_line}" >> "${rc}"
 done
 said="installed ${label} (${script})"

@@ -51,7 +51,7 @@ package version:
     echo "package: .build/assets/${archive} and ${archive}.sbom.json"
 
 # What goreleaser is handed must be this version's archive and its SBOM, and
-# nothing else; every Mach-O in the archive signed under its org.forkcloser
+# nothing else; every Mach-O in the archive signed under its org.packcloser
 # identifier, by Developer ID and timestamped on a release run, ad hoc
 # accepted for a local dry run (`just do apple-verify-signed`); the SBOM an
 # SPDX document naming the archive.
@@ -79,7 +79,7 @@ verify-assets version:
                 # closes the pipe at its match, codesign is killed by SIGPIPE
                 # often enough under pipefail to fail a release (v10.6.1.5).
                 details=$(codesign -d -v "$bin" 2>&1) || fail "codesign -d on ${bin##*/}: $details"
-                printf '%s\n' "$details" | grep -qx "Identifier=org.forkcloser.${bin##*/}" || fail "${bin##*/} is not signed as org.forkcloser.${bin##*/}"
+                printf '%s\n' "$details" | grep -qx "Identifier=org.packcloser.${bin##*/}" || fail "${bin##*/} is not signed as org.packcloser.${bin##*/}"
                 signed=$((signed + 1))
                 ;;
             *) ;;

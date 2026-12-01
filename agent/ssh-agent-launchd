@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# Start this package's ssh-agent on ~/.ssh/org.forkcloser.agent.sock, foreground, for the
+# Start this package's ssh-agent on ~/.ssh/org.packcloser.agent.sock, foreground, for the
 # LaunchAgent (which restarts it) or a shell, and set SSH_AUTH_SOCK in the
 # login session's environment, which is where GUI applications started from
 # the Dock or Spotlight take theirs (launchd's own value points at Apple's
 # agent). launchctl setenv lasts the login session, so it is done at every
 # start, not at install. Shells get the variable from
-# ~/.ssh/org.forkcloser.agent.env, written here at every start too and
+# ~/.ssh/org.packcloser.agent.env, written here at every start too and
 # sourced by every rc the installer knows: whatever an upgrade renames, a
 # shell reads the socket actually served.
 #
@@ -19,7 +19,7 @@ self="$(cd "$(dirname "$(readlink -f "$0")")" && pwd -P)"
 agent="${self}/../bin/ssh-agent"
 [ -x "${agent}" ] || { echo "ssh-agent-launchd: no ssh-agent at ${agent}" >&2; exit 1; }
 
-socket="${HOME}/.ssh/org.forkcloser.agent.sock"
+socket="${HOME}/.ssh/org.packcloser.agent.sock"
 mkdir -p "${HOME}/.ssh"
 chmod 0700 "${HOME}/.ssh"
 
@@ -36,7 +36,7 @@ rm -f "${socket}"
 # The env file shells source, 0600, replaced whole so a shell never reads a
 # half-written one. The line is derived from ${socket}, the one place the
 # name lives, with $HOME unexpanded so the file keeps tracking it.
-env_file="${HOME}/.ssh/org.forkcloser.agent.env"
+env_file="${HOME}/.ssh/org.packcloser.agent.env"
 # shellcheck disable=SC2016 # the $HOME is for the shell that sources it
 (umask 077 && printf 'export SSH_AUTH_SOCK="$HOME/%s"\n' "${socket#"${HOME}/"}" > "${env_file}.tmp")
 chmod 0600 "${env_file}.tmp"
@@ -60,7 +60,7 @@ fi
 # long as it runs.
 # The system stat by path: with no file named it describes its standard
 # input, here the descriptor itself.
-log="${HOME}/Library/Logs/org.forkcloser.ssh_agent/stderr.log"
+log="${HOME}/Library/Logs/org.packcloser.ssh_agent/stderr.log"
 if [ -f "${log}" ] && [ "$(/usr/bin/stat -f '%d:%i' <&2)" = "$(/usr/bin/stat -f '%d:%i' "${log}")" ] &&
   [ "$(/usr/bin/stat -f '%z' "${log}")" -gt 4194304 ]; then
   mv -f "${log}" "${log}.1"
