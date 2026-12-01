@@ -86,7 +86,7 @@ prefix_map="-ffile-prefix-map=${work}=."
 # config refuses, and the remote command's default PATH): a fixed path that
 # exists nowhere, never the build tree. The stage receives the files through
 # DESTDIR and is flattened after.
-install_prefix="/opt/forkcloser/openssh"
+install_prefix="/opt/packcloser/openssh"
 
 # cmake_static <src> <build> [options...]: a static, release build of a cmake
 # project installed into the deps prefix. The build directory is not named
@@ -198,9 +198,9 @@ install -m 0755 "${root}/agent/ssh-agent-launchd" "${stage}/libexec/ssh-agent-la
 install -m 0755 "${root}/agent/ssh-agent-install" "${stage}/bin/ssh-agent-install"
 install -m 0755 "${root}/agent/sshd-install" "${stage}/bin/sshd-install"
 install -m 0755 "${root}/agent/sshd-uninstall" "${stage}/bin/sshd-uninstall"
-mkdir -p "${stage}/share/forkcloser"
-install -m 0644 "${root}/agent/org.forkcloser.ssh_agent.plist" "${stage}/share/forkcloser/org.forkcloser.ssh_agent.plist"
-install -m 0644 "${root}/agent/org.forkcloser.sshd.plist" "${stage}/share/forkcloser/org.forkcloser.sshd.plist"
+mkdir -p "${stage}/share/packcloser"
+install -m 0644 "${root}/agent/org.packcloser.ssh_agent.plist" "${stage}/share/packcloser/org.packcloser.ssh_agent.plist"
+install -m 0644 "${root}/agent/org.packcloser.sshd.plist" "${stage}/share/packcloser/org.packcloser.sshd.plist"
 
 # Licenses of everything linked in.
 mkdir -p "${stage}/share/licenses"
@@ -242,7 +242,7 @@ for bin in "${stage}"/bin/* "${stage}"/sbin/* "${stage}"/libexec/*; do
   esac
 done
 
-# Every binary is signed under a stable identifier, org.forkcloser.<name>, the
+# Every binary is signed under a stable identifier, org.packcloser.<name>, the
 # label a peer check names a binary by (the linker's own ad-hoc signature
 # carries the file name). With an identity exported by the Apple release lane
 # (APPLE_SIGN_IDENTITY, "Developer ID Application") the signature is that
@@ -282,12 +282,12 @@ for bin in "${stage}"/bin/* "${stage}"/sbin/* "${stage}"/libexec/*; do
         ssh | ssh-keygen | ssh-pkcs11-helper | ssh-sk-helper) [ "${identity}" = "-" ] || flags+=(--entitlements "${entitlements}") ;;
         *) ;;
       esac
-      out="$(codesign -s "${identity}" -f ${flags[@]+"${flags[@]}"} -i "org.forkcloser.${bin##*/}" "${bin}" 2>&1)" || { echo "${out}" >&2; echo "${bin##*/}: codesign failed" >&2; exit 1; }
+      out="$(codesign -s "${identity}" -f ${flags[@]+"${flags[@]}"} -i "org.packcloser.${bin##*/}" "${bin}" 2>&1)" || { echo "${out}" >&2; echo "${bin##*/}: codesign failed" >&2; exit 1; }
       ;;
     *) ;;
   esac
 done
-echo "signed every binary org.forkcloser.<name>: $([ "${identity}" = "-" ] && echo "ad hoc" || echo "${identity}, hardened runtime, timestamped")"
+echo "signed every binary org.packcloser.<name>: $([ "${identity}" = "-" ] && echo "ad hoc" || echo "${identity}, hardened runtime, timestamped")"
 
 name="openssh_${package_version}_darwin_arm64"
 rm -rf "${work:?}/${name}"

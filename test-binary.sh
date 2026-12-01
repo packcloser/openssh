@@ -207,29 +207,29 @@ done < <(find "${prefix}" -type f)
 # appended as launchd appends, onto a log already past the size the script
 # keeps.
 home="${work}/home"
-agent_log="${home}/Library/Logs/org.forkcloser.ssh_agent/stderr.log"
+agent_log="${home}/Library/Logs/org.packcloser.ssh_agent/stderr.log"
 mkdir -p "${agent_log%/*}"
 head -c 4194305 /dev/zero > "${agent_log}"
 HOME="${home}" PATH=/usr/bin:/bin "${prefix}/libexec/ssh-agent-launchd" > "${work}/agent.log" 2>> "${agent_log}" &
 agent=$!
 trap 'kill "${agent}" 2>/dev/null; rm -rf "${work}"' EXIT
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  [ -S "${home}/.ssh/org.forkcloser.agent.sock" ] && break
+  [ -S "${home}/.ssh/org.packcloser.agent.sock" ] && break
   sleep 0.5
 done
-[ -S "${home}/.ssh/org.forkcloser.agent.sock" ] || { cat "${work}/agent.log" "${agent_log}" >&2; echo "the agent did not bind its socket" >&2; exit 1; }
+[ -S "${home}/.ssh/org.packcloser.agent.sock" ] || { cat "${work}/agent.log" "${agent_log}" >&2; echo "the agent did not bind its socket" >&2; exit 1; }
 # The full log was set aside and the agent writes to a new one: a rename
 # alone would leave it writing to the old.
 [ "$(/usr/bin/stat -f '%z' "${agent_log}.1")" -ge 4194305 ] || { echo "the launch script did not set the full stderr.log aside" >&2; exit 1; }
 [ "$(/usr/bin/stat -f '%z' "${agent_log}")" -lt 4194305 ] || { echo "the agent still writes to the full stderr.log" >&2; exit 1; }
-env_file="${home}/.ssh/org.forkcloser.agent.env"
+env_file="${home}/.ssh/org.packcloser.agent.env"
 # The system stat by path: the hermetic PATH's is uutils', with GNU flags.
 [ "$(/usr/bin/stat -f '%Lp' "${env_file}")" = 600 ] || { echo "the env file is not there with mode 0600" >&2; exit 1; }
 # Sourced under that HOME, as an rc would, it names the socket served.
-sourced="$(HOME="${home}" sh -c '. "$HOME/.ssh/org.forkcloser.agent.env" && printf %s "$SSH_AUTH_SOCK"')"
-[ "${sourced}" = "${home}/.ssh/org.forkcloser.agent.sock" ] || { echo "the env file names ${sourced}" >&2; exit 1; }
+sourced="$(HOME="${home}" sh -c '. "$HOME/.ssh/org.packcloser.agent.env" && printf %s "$SSH_AUTH_SOCK"')"
+[ "${sourced}" = "${home}/.ssh/org.packcloser.agent.sock" ] || { echo "the env file names ${sourced}" >&2; exit 1; }
 # ssh-add -l exits 1 on an empty agent: the answer is in its output.
-SSH_AUTH_SOCK="${home}/.ssh/org.forkcloser.agent.sock" "${prefix}/bin/ssh-add" -l > "${work}/ssh-add.log" 2>&1 || true
+SSH_AUTH_SOCK="${home}/.ssh/org.packcloser.agent.sock" "${prefix}/bin/ssh-add" -l > "${work}/ssh-add.log" 2>&1 || true
 grep -q 'The agent has no identities' "${work}/ssh-add.log" || { cat "${work}/ssh-add.log" >&2; echo "ssh-add cannot talk to the agent" >&2; exit 1; }
 
 # 6b. The installer makes a bash login shell find the agent whichever file
@@ -247,7 +247,7 @@ chmod 0755 "${work}/stub/launchctl"
 for kind in plain profile login; do
   rc_home="${work}/home-${kind}"
   mkdir -p "${rc_home}/.ssh"
-  cp "${env_file}" "${rc_home}/.ssh/org.forkcloser.agent.env"
+  cp "${env_file}" "${rc_home}/.ssh/org.packcloser.agent.env"
   written=("${rc_home}/.zshrc" "${rc_home}/.bashrc" "${rc_home}/.profile")
   own=
   [ "${kind}" = plain ] || own="${rc_home}/.bash_${kind}"
@@ -258,12 +258,12 @@ for kind in plain profile login; do
   HOME="${rc_home}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" > /dev/null
   # shellcheck disable=SC2016 # the variable is the login shell's to expand
   seen="$(env -u SSH_AUTH_SOCK HOME="${rc_home}" /bin/bash -l -c 'printf %s "${SSH_AUTH_SOCK:-}"' 2> /dev/null)"
-  [ "${seen}" = "${rc_home}/.ssh/org.forkcloser.agent.sock" ] || { echo "a bash login shell (${kind}) has SSH_AUTH_SOCK '${seen}' after ssh-agent-install" >&2; exit 1; }
+  [ "${seen}" = "${rc_home}/.ssh/org.packcloser.agent.sock" ] || { echo "a bash login shell (${kind}) has SSH_AUTH_SOCK '${seen}' after ssh-agent-install" >&2; exit 1; }
   for made in "${rc_home}/.bash_profile" "${rc_home}/.bash_login"; do
     [ "${made}" = "${own}" ] || [ ! -e "${made}" ] || { echo "ssh-agent-install (${kind}) created ${made##*/}" >&2; exit 1; }
   done
   HOME="${rc_home}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall > /dev/null
-  if grep -q -e 'org.forkcloser' -e 'forkcloser/openssh' "${written[@]}"; then
+  if grep -q -e 'org.packcloser' -e 'packcloser/openssh' "${written[@]}"; then
     echo "ssh-agent-install uninstall (${kind}) left its line in an rc" >&2
     exit 1
   fi
@@ -276,11 +276,11 @@ done
 # to add by hand, and the installer exits 0. A second run changes nothing
 # and names it again; uninstall does not stop on it either.
 # shellcheck disable=SC2016 # the line as the installer prints it, unexpanded
-by_hand='[ -r "$HOME/.ssh/org.forkcloser.agent.env" ] && . "$HOME/.ssh/org.forkcloser.agent.env"'
+by_hand='[ -r "$HOME/.ssh/org.packcloser.agent.env" ] && . "$HOME/.ssh/org.packcloser.agent.env"'
 for kind in readonly linked; do
   rc_home="${work}/home-${kind}"
   mkdir -p "${rc_home}/.ssh"
-  cp "${env_file}" "${rc_home}/.ssh/org.forkcloser.agent.env"
+  cp "${env_file}" "${rc_home}/.ssh/org.packcloser.agent.env"
   if [ "${kind}" = readonly ]; then
     locked="${rc_home}/.zshrc"
     printf '# kept\n' > "${locked}"
@@ -324,73 +324,59 @@ for kind in readonly linked; do
   esac
   cksum "${target}" | cmp -s - "${work}/locked.sum" || { echo "ssh-agent-install uninstall (${kind}) changed an rc it cannot write" >&2; exit 1; }
   [ ! -e "${locked}.tmp" ] || { echo "ssh-agent-install uninstall (${kind}) left ${locked##*/}.tmp behind" >&2; exit 1; }
-  ! grep -q -e 'org.forkcloser' -e 'forkcloser/openssh' "${rc_home}/.bashrc" || { echo "ssh-agent-install uninstall (${kind}) left its line in an rc it can write" >&2; exit 1; }
+  ! grep -q -e 'org.packcloser' -e 'packcloser/openssh' "${rc_home}/.bashrc" || { echo "ssh-agent-install uninstall (${kind}) left its line in an rc it can write" >&2; exit 1; }
 done
-# And the line an rc may be left with that is not harmless: an earlier
-# install's export, in a file that has since been locked. Uninstall says it
-# still sets the variable, and gives the line to take out.
-# shellcheck disable=SC2016 # the line as earlier installs wrote it, unexpanded
-old_export='export SSH_AUTH_SOCK="$HOME/.ssh/org.forkcloser.agent.sock"'
-rc_home="${work}/home-export"
-mkdir -p "${rc_home}"
-printf '%s\n' "${old_export}" > "${rc_home}/.profile"
-chmod 0444 "${rc_home}/.profile"
-said="$(HOME="${rc_home}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall)" || { echo "ssh-agent-install uninstall stopped on a locked rc that holds the old export" >&2; exit 1; }
-case "${said}" in
-  *"${rc_home}/.profile cannot be written and still sets SSH_AUTH_SOCK"*"${old_export}"*) ;;
-  *) echo "ssh-agent-install uninstall did not say the old export still sets the variable: ${said}" >&2; exit 1 ;;
-esac
-case "${said}" in
-  *'does nothing now'*) echo "ssh-agent-install uninstall says a live export does nothing: ${said}" >&2; exit 1 ;;
-  *) ;;
-esac
 
-# 6d. What the installer does to an rc it rewrites, an earlier install's
-# export in it beside the user's own lines: the export goes, by uninstall
-# and by an install that replaces it, and every other byte stays, a line
-# that only quotes the export and a line with a NUL byte in it (a key
-# binding) among them. In a home that takes no new file, too: the copy the
-# installer works from is made under TMPDIR, not beside the rc, where
-# failing to make it once emptied the file; and it is gone after the run.
+# 6d. What uninstall does to an rc it rewrites, the installer's two lines in
+# it beside the user's own: they go, and every other byte stays, a line that
+# only quotes the agent line and a line with a NUL byte in it (a key binding)
+# among them. In a home that takes no new file, too: the copy the installer
+# works from is made under TMPDIR, not beside the rc, where failing to make
+# it once emptied the file; and it is gone after the run.
+rc_mark='# packcloser/openssh: the agent the LaunchAgent runs'
 rc_tmp="${work}/rc-tmp"
 mkdir "${rc_tmp}"
-printf '# mine\n# was: %s\nbindkey "^X\0" x\nalias kept=1\n' "${old_export}" > "${work}/rc.stripped"
-for action in uninstall install; do
-  rc_home="${work}/home-closed-${action}"
-  mkdir -p "${rc_home}/.ssh" "${rc_home}/Library/LaunchAgents" "${rc_home}/Library/Logs/org.forkcloser.ssh_agent"
-  printf '# mine\n%s\n# was: %s\nbindkey "^X\0" x\nalias kept=1\n' "${old_export}" "${old_export}" > "${rc_home}/.zshrc"
-  chmod 0555 "${rc_home}"
-  status=0
-  if [ "${action}" = uninstall ]; then
-    HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall > /dev/null 2> "${work}/install.err" || status=$?
-    cp "${work}/rc.stripped" "${work}/rc.expected"
-  else
-    HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" > /dev/null 2> "${work}/install.err" || status=$?
-    { cat "${work}/rc.stripped"; printf '\n# forkcloser/openssh: the agent the LaunchAgent runs\n%s\n' "${by_hand}"; } > "${work}/rc.expected"
-  fi
-  # Open again whatever happened: the trap removes the tree.
-  chmod 0755 "${rc_home}"
-  [ "${status}" -eq 0 ] || { cat "${work}/install.err" >&2; echo "ssh-agent-install ${action} stopped in a home that takes no new file" >&2; exit 1; }
-  cmp -s "${rc_home}/.zshrc" "${work}/rc.expected" || { echo "ssh-agent-install ${action} did not leave an rc it rewrites as it was, less the old export" >&2; exit 1; }
-  [ -z "$(ls -A "${rc_tmp}")" ] || { echo "ssh-agent-install ${action} left its copy of an rc behind" >&2; exit 1; }
-done
-# An rc that holds the export and nothing else: no line is left to keep,
-# which is not a failure.
-for action in uninstall install; do
-  rc_home="${work}/home-alone-${action}"
-  mkdir -p "${rc_home}/.ssh"
-  printf '%s\n' "${old_export}" > "${rc_home}/.zshrc"
-  if [ "${action}" = uninstall ]; then
-    HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall > /dev/null ||
-      { echo "ssh-agent-install uninstall stopped on an rc that holds the old export alone" >&2; exit 1; }
-    [ ! -s "${rc_home}/.zshrc" ] || { echo "ssh-agent-install uninstall left something in an rc that held the old export alone" >&2; exit 1; }
-  else
-    HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" > /dev/null ||
-      { echo "ssh-agent-install stopped on an rc that holds the old export alone" >&2; exit 1; }
-    grep -qxF -- "${by_hand}" "${rc_home}/.zshrc" || { echo "ssh-agent-install did not put its line in an rc that held the old export alone" >&2; exit 1; }
-    ! grep -qxF -- "${old_export}" "${rc_home}/.zshrc" || { echo "ssh-agent-install left the old export in an rc that held it alone" >&2; exit 1; }
-  fi
-done
+printf '# mine\n# was: %s\nbindkey "^X\0" x\nalias kept=1\n' "${by_hand}" > "${work}/rc.stripped"
+rc_home="${work}/home-closed"
+mkdir -p "${rc_home}/.ssh" "${rc_home}/Library/LaunchAgents" "${rc_home}/Library/Logs/org.packcloser.ssh_agent"
+printf '# mine\n%s\n%s\n# was: %s\nbindkey "^X\0" x\nalias kept=1\n' "${rc_mark}" "${by_hand}" "${by_hand}" > "${rc_home}/.zshrc"
+chmod 0555 "${rc_home}"
+status=0
+HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall > /dev/null 2> "${work}/install.err" || status=$?
+# Open again whatever happened: the trap removes the tree.
+chmod 0755 "${rc_home}"
+[ "${status}" -eq 0 ] || { cat "${work}/install.err" >&2; echo "ssh-agent-install uninstall stopped in a home that takes no new file" >&2; exit 1; }
+cmp -s "${rc_home}/.zshrc" "${work}/rc.stripped" || { echo "ssh-agent-install uninstall did not leave an rc it rewrites as it was, less its two lines" >&2; exit 1; }
+[ -z "$(ls -A "${rc_tmp}")" ] || { echo "ssh-agent-install uninstall left its copy of an rc behind" >&2; exit 1; }
+# Install in such a home: the rc that is there gets the two lines, after
+# what it held; the two that are not there cannot be made, and are passed
+# over and named with the line to add, so that nothing stops once the agent
+# is loaded.
+rc_home="${work}/home-closed-install"
+mkdir -p "${rc_home}/.ssh" "${rc_home}/Library/LaunchAgents" "${rc_home}/Library/Logs/org.packcloser.ssh_agent"
+printf '# mine\nbindkey "^X\0" x\nalias kept=1\n' > "${rc_home}/.zshrc"
+cp "${rc_home}/.zshrc" "${work}/rc.before"
+chmod 0555 "${rc_home}"
+status=0
+said="$(HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" 2> "${work}/install.err")" || status=$?
+chmod 0755 "${rc_home}"
+[ "${status}" -eq 0 ] || { cat "${work}/install.err" >&2; echo "ssh-agent-install install stopped in a home that takes no new file" >&2; exit 1; }
+{ cat "${work}/rc.before"; printf '\n%s\n%s\n' "${rc_mark}" "${by_hand}"; } > "${work}/rc.expected"
+cmp -s "${rc_home}/.zshrc" "${work}/rc.expected" || { echo "ssh-agent-install install did not leave the rc it can write as it was, plus its two lines" >&2; exit 1; }
+case "${said}" in
+  *"${rc_home}/.bashrc ${rc_home}/.profile cannot be written: add this line there by hand: ${by_hand}"*) ;;
+  *) echo "ssh-agent-install install did not name the two rc files it cannot make: ${said}" >&2; exit 1 ;;
+esac
+[ ! -e "${rc_home}/.bashrc" ] && [ ! -e "${rc_home}/.profile" ] || { echo "ssh-agent-install install made an rc in a home that takes no new file" >&2; exit 1; }
+[ -z "$(ls -A "${rc_tmp}")" ] || { echo "ssh-agent-install install left a copy of an rc behind" >&2; exit 1; }
+# An rc that holds the installer's lines and nothing else: no line is left
+# to keep, which is not a failure.
+rc_home="${work}/home-alone"
+mkdir -p "${rc_home}/.ssh"
+printf '%s\n%s\n' "${rc_mark}" "${by_hand}" > "${rc_home}/.zshrc"
+HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall > /dev/null ||
+  { echo "ssh-agent-install uninstall stopped on an rc that holds its lines alone" >&2; exit 1; }
+[ ! -s "${rc_home}/.zshrc" ] || { echo "ssh-agent-install uninstall left something in an rc that held its lines alone" >&2; exit 1; }
 # The copy cannot be made (a grep that fails as on a full disk; the calls
 # that only look go to the real one): the installer stops, and the rc is
 # as it was.
@@ -401,7 +387,7 @@ printf '#!/bin/sh\nexit 1\n' > "${work}/stub-cat/cat"
 chmod 0755 "${work}/stub-grep/grep" "${work}/stub-cat/cat"
 rc_home="${work}/home-nocopy"
 mkdir -p "${rc_home}/.ssh"
-printf '# mine\n%s\nalias kept=1\n' "${old_export}" > "${rc_home}/.zshrc"
+printf '# mine\n%s\n%s\nalias kept=1\n' "${rc_mark}" "${by_hand}" > "${rc_home}/.zshrc"
 cksum "${rc_home}/.zshrc" > "${work}/rc.sum"
 if HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub-grep:${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall > /dev/null 2>&1; then
   echo "ssh-agent-install uninstall went on without a copy of the rc it rewrites" >&2
@@ -414,7 +400,7 @@ cksum "${rc_home}/.zshrc" | cmp -s - "${work}/rc.sum" || { echo "ssh-agent-insta
 # installer stops, and names the copy, which holds what the rc did.
 rc_home="${work}/home-nowrite"
 mkdir -p "${rc_home}/.ssh"
-printf '# mine\n%s\nalias kept=1\n' "${old_export}" > "${rc_home}/.zshrc"
+printf '# mine\n%s\n%s\nalias kept=1\n' "${rc_mark}" "${by_hand}" > "${rc_home}/.zshrc"
 if HOME="${rc_home}" TMPDIR="${rc_tmp}" PATH="${work}/stub-cat:${work}/stub:/usr/bin:/bin" "${prefix}/bin/ssh-agent-install" uninstall > /dev/null 2> "${work}/install.err"; then
   echo "ssh-agent-install uninstall passed over a failed write of an rc" >&2
   exit 1
@@ -471,7 +457,7 @@ grep -q 'Accepted publickey.*ED25519' "${work}/sshd.log" || { cat "${work}/sshd.
 # signature that is not a login says so; a request it refuses has its line
 # too. The key leaves the agent afterwards: the checks below are of keys
 # given by file.
-agent_sock="${home}/.ssh/org.forkcloser.agent.sock"
+agent_sock="${home}/.ssh/org.packcloser.agent.sock"
 fingerprint() { "${prefix}/bin/ssh-keygen" -lf "$1" | awk '{ print $2 }'; }
 cdhash() { codesign -d -vvv "$1" 2>&1 | awk -F= '$1 == "CDHash" { print $2 }'; }
 SSH_AUTH_SOCK="${agent_sock}" "${prefix}/bin/ssh-add" -q "${work}/id"
@@ -552,7 +538,7 @@ printf '#!/bin/sh\nexit 0\n' > "${work}/sshd-stub/launchctl"
 chmod 0755 "${work}/sshd-stub/launchctl"
 for size in 4194305 4194304 1024; do
   sshd_home="${work}/home-sshd-${size}"
-  sshd_log="${sshd_home}/Library/Logs/org.forkcloser.sshd/sshd.log"
+  sshd_log="${sshd_home}/Library/Logs/org.packcloser.sshd/sshd.log"
   mkdir -p "${sshd_log%/*}"
   head -c "${size}" /dev/zero > "${sshd_log}"
   HOME="${sshd_home}" XDG_STATE_HOME='' PATH="${work}/sshd-stub:/usr/bin:/bin:/usr/sbin:/sbin" "${prefix}/bin/sshd-install" > /dev/null
@@ -592,7 +578,7 @@ grep -q 'Accepted publickey.*ECDSA' "${work}/sshd.log" || { cat "${work}/sshd.lo
 # entitlement that turns library validation off, and no other binary does.
 while read -r bin; do
   codesign -d -v "${prefix}/${bin}" 2> "${work}/codesign.txt"
-  grep -qx "Identifier=org.forkcloser.${bin##*/}" "${work}/codesign.txt" || { cat "${work}/codesign.txt" >&2; echo "${bin} is not signed as org.forkcloser.${bin##*/}" >&2; exit 1; }
+  grep -qx "Identifier=org.packcloser.${bin##*/}" "${work}/codesign.txt" || { cat "${work}/codesign.txt" >&2; echo "${bin} is not signed as org.packcloser.${bin##*/}" >&2; exit 1; }
   if grep -q '^Authority=Developer ID Application' "${work}/codesign.txt"; then
     case "${bin##*/}" in
       ssh | ssh-keygen | ssh-pkcs11-helper | ssh-sk-helper) want=1 ;;
@@ -603,4 +589,4 @@ while read -r bin; do
   fi
 done < "${work}/binaries.txt"
 
-echo "✓ smoke: ${version} · sk-ed25519 · P-256 on request only · relocatable · scp → own ssh · agent runs · sshd logs this user in, ed25519 and P-256 · signed org.forkcloser.*"
+echo "✓ smoke: ${version} · sk-ed25519 · P-256 on request only · relocatable · scp → own ssh · agent runs · sshd logs this user in, ed25519 and P-256 · signed org.packcloser.*"

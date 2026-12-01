@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Run this package's sshd as a user LaunchAgent, org.forkcloser.sshd: a host
+# Run this package's sshd as a user LaunchAgent, org.packcloser.sshd: a host
 # key under the user's state directory (made once, kept across package
 # updates), the shipped sshd_config, port 22 on every address, sessions as
 # this user only. No sudo: macOS lets a user bind port 22 on the any-address.
@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-label='org.forkcloser.sshd'
+label='org.packcloser.sshd'
 plist="${HOME}/Library/LaunchAgents/${label}.plist"
 state="${XDG_STATE_HOME:-${HOME}/.local/state}/${label}"
 logs="${HOME}/Library/Logs/${label}"
@@ -57,7 +57,7 @@ if [ -f "${log}" ] && [ "$(/usr/bin/stat -f '%z' "${log}")" -gt 4194304 ]; then
 fi
 
 sed -e "s|{SSHD}|${sshd}|" -e "s|{CONFIG}|${config}|" -e "s|{HOSTKEY}|${hostkey}|" -e "s|{LOG_DIR}|${logs}|" \
-  "${prefix}/share/forkcloser/${label}.plist" > "${plist}"
+  "${prefix}/share/packcloser/${label}.plist" > "${plist}"
 
 launchctl bootstrap "${domain}" "${plist}"
 echo "installed ${label}: sshd on port 22 as $(id -un), host key $("${prefix}/bin/ssh-keygen" -lf "${hostkey}.pub" | awk '{print $2}'), log ${logs}/sshd.log"
