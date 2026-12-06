@@ -13,11 +13,12 @@ What the package is:
   and the `ssh-pkcs11-helper` the agent spawns) and the server (`sshd` with
   its two helpers), the server off by default and user-scoped when on.
 - **Built against LibreSSL's libcrypto**: ed25519 and the security-key forms,
-  the post-quantum hybrid key exchange, and ECDSA P-256, the one algorithm a
+  the post-quantum hybrid key exchange, ECDSA and ECDH over P-384 and P-521,
+  and ECDSA P-256, the one algorithm a
   Secure Enclave key signs with, so the bot's enclave key (taciturn's agent)
   authenticates through this `ssh` and no other. libcrypto brings RSA and its
   ciphers and key exchanges along, and OpenSSH cannot compile ECDSA in and RSA
-  out; the shipped `ssh_config` keeps every one of them, P-256 included, out of
+  out; the shipped `ssh_config` keeps RSA and P-256 out of
   negotiation, and a client holding an enclave key names the list it wants:
   `-o PubkeyAcceptedAlgorithms=ecdsa-sha2-nistp256`. Not `+ecdsa-sha2-nistp256`:
   a `+` or `^` on the command line wins over the config file and extends
@@ -31,9 +32,18 @@ What the package is:
 - **Apple's clang and SDK** (libedit, zlib), on the macOS runner: the
   toolchain the readiness audit files under the rig, as curl's mac leg.
 - **A client configuration**, `etc/ssh/ssh_config`: a strict, current
-  baseline. ed25519 and its security-key and ML-DSA hybrid forms only,
-  certificates first; the post-quantum hybrid key exchanges (ML-KEM, then
-  sntrup761) ahead of X25519; ChaCha20-Poly1305 ahead of AES-256-CTR with an
+  baseline, ordered by what rests on a 256-bit curve and what does not (the
+  NSA's advisory of December 2026 flags every curve but P-384 and P-521; no
+  attack is published). Keys: ECDSA P-384 and P-521, then the ML-DSA hybrid,
+  then ed25519 and its security-key form, which stay because a security key
+  signs with nothing larger; certificates first. The host keys the client
+  asks for keep ed25519 first, P-384 and P-521 after: asked for first, a
+  P-384 key would have a host known by its ed25519 key refused as changed. Key exchange: ECDH over P-384
+  and P-521, then the post-quantum hybrids (ML-KEM, then sntrup761), whose
+  curve half is X25519; X25519 alone is not offered, so a peer that has
+  nothing else is refused until `~/.ssh/config` names it. A key exchange over
+  P-384 has no post-quantum half: OpenSSH 10.6 has no hybrid over a larger
+  curve. ChaCha20-Poly1305 ahead of AES-256-CTR with an
   encrypt-then-MAC SHA-512 tag. `~/.ssh/config` still comes first and
   overrides it.
 - **The agent as a LaunchAgent**: the launch script, its plist and an
@@ -305,7 +315,7 @@ What that means:
 - **The host key** lives under `${XDG_STATE_HOME:-~/.local/state}/org.packcloser.sshd/`,
   outside the package directory, so a package update keeps the server's
   identity; `sshd-install` after an update moves the server onto the new
-  package path.
+  package path. It is ECDSA P-384.
 - **The log** is `~/Library/Logs/org.packcloser.sshd/sshd.log`: every
   connection to port 22, a login or a scan, at `LogLevel INFO`. Nothing
   bounds it while the server runs. `sshd-install`, which is run again at

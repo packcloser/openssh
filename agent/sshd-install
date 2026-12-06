@@ -23,14 +23,14 @@ self="$(cd "$(dirname "$(readlink -f "$0")")" && pwd -P)"
 prefix="$(cd "${self}/.." && pwd -P)"
 sshd="${prefix}/sbin/sshd"
 config="${prefix}/etc/ssh/sshd_config"
-hostkey="${state}/ssh_host_ed25519_key"
+hostkey="${state}/ssh_host_ecdsa_key"
 [ -x "${sshd}" ] && [ -f "${config}" ] || { echo "sshd-install: no sshd and sshd_config under ${prefix}" >&2; exit 1; }
 
 (umask 077 && mkdir -p "${state}")
 mkdir -p "${logs}" "${HOME}/Library/LaunchAgents"
 
 if [ ! -f "${hostkey}" ]; then
-  "${prefix}/bin/ssh-keygen" -q -t ed25519 -N '' -C "${label} $(hostname -s)" -f "${hostkey}"
+  "${prefix}/bin/ssh-keygen" -q -t ecdsa -b 384 -N '' -C "${label} $(hostname -s)" -f "${hostkey}"
 fi
 
 # The configuration as the server will read it, with this host key, before

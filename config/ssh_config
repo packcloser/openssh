@@ -1,10 +1,15 @@
 # The client defaults this package ships, read from <package>/etc/ssh after
-# ~/.ssh/config. A strict, current baseline: ed25519 and its security-key and
-# ML-DSA hybrid forms only, certificates first for a CA-run fleet; the
-# post-quantum hybrid key exchanges ahead of plain X25519; an AEAD cipher
-# ahead of CTR with an encrypt-then-MAC tag. Every name here is one this
-# build answers to (ssh -Q kex|cipher|mac|key), and not every one it answers
-# to is here: P-256 is built in for the Secure Enclave key alone, and the
+# ~/.ssh/config. A strict, current baseline, ordered by what rests on a
+# 256-bit curve and what does not (the NSA's advisory of December 2026 flags
+# every curve but P-384 and P-521, Ed25519 and X25519 included; no attack is
+# published). Keys: ECDSA P-384 and P-521 first, then the ML-DSA hybrid, which
+# holds while either half does, then ed25519 and its security-key form, kept
+# because a security key signs with nothing larger; certificates first for a
+# CA-run fleet. Host keys are the exception, below. Key exchange: ECDH over P-384 and P-521 first, then the
+# post-quantum hybrids, whose curve half is X25519; X25519 alone is gone. An
+# AEAD cipher ahead of CTR with an encrypt-then-MAC tag. Every name here is
+# one this build answers to (ssh -Q kex|cipher|mac|key), and not every one it
+# answers to is here: P-256 is built in for the Secure Enclave key alone, and the
 # client that holds one names its list (-o PubkeyAcceptedAlgorithms=ecdsa-sha2-nistp256;
 # a +name would win over this file and extend the compiled-in defaults instead).
 
@@ -43,10 +48,20 @@ Host *
   Port 22
   PubkeyAuthentication yes
   StrictHostKeyChecking ask
-  CASignatureAlgorithms sk-ssh-ed25519@openssh.com,ssh-ed25519,ssh-mldsa44-ed25519
-  HostKeyAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519
-  PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519
-  HostbasedAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519
-  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256
+  CASignatureAlgorithms ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com
+  # Host keys keep the order they had, P-384 and P-521 added after: a named
+  # list is used as written, OpenSSH putting a host's known key first only
+  # under its own default, so a host known by its ed25519 key that also has a
+  # P-384 key would be asked for that one and refused as changed. The order
+  # is no defence either while ed25519 is in the list: a forged ed25519 host
+  # key is offered alone.
+  HostKeyAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521
+  PubkeyAcceptedAlgorithms ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com
+  HostbasedAcceptedAlgorithms ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com
+  KexAlgorithms ecdh-sha2-nistp384,ecdh-sha2-nistp521,mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
+  # OpenSSH warns of every key exchange that has no post-quantum half, which
+  # ECDH over P-384, the first choice above, is: the order is the decision, and
+  # a warning on each connection says nothing more.
+  WarnWeakCrypto no-pq-kex
   Ciphers chacha20-poly1305@openssh.com,aes256-ctr
   MACs hmac-sha2-512-etm@openssh.com
