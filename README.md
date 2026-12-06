@@ -315,7 +315,7 @@ What that means:
 - **The host key** lives under `${XDG_STATE_HOME:-~/.local/state}/org.packcloser.sshd/`,
   outside the package directory, so a package update keeps the server's
   identity; `sshd-install` after an update moves the server onto the new
-  package path.
+  package path. It is ECDSA P-384.
 - **The log** is `~/Library/Logs/org.packcloser.sshd/sshd.log`: every
   connection to port 22, a login or a scan, at `LogLevel INFO`. Nothing
   bounds it while the server runs. `sshd-install`, which is run again at

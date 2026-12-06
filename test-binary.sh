@@ -556,6 +556,8 @@ for size in 4194305 4194304 1024; do
     if [ "${aside}" != 0 ] || [ "$(/usr/bin/stat -f '%z' "${sshd_log}")" != "${size}" ]; then echo "sshd-install set a ${size}-byte sshd.log aside" >&2; exit 1; fi
   fi
 done
+# The host key sshd-install made in those homes is P-384.
+[ "$("${prefix}/bin/ssh-keygen" -lf "${work}/home-sshd-1024/.local/state/org.packcloser.sshd/ssh_host_ecdsa_key.pub" | awk '{print $1, $NF}')" = '384 (ECDSA)' ] || { echo "sshd-install did not make a P-384 host key" >&2; exit 1; }
 mv "${work}/sshd.log" "${work}/sshd.log.1"
 "${prefix}/bin/ssh" -F "${prefix}/etc/ssh/ssh_config" -p "${port}" -i "${work}/id" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=no -o "UserKnownHostsFile=${work}/known_hosts" -o ConnectTimeout=2 "$(id -un)@127.0.0.1" true 2> "${work}/ssh.err" ||
   { cat "${work}/ssh.err" "${work}/sshd.log.1" >&2; echo "no login after the server's log was set aside" >&2; exit 1; }
