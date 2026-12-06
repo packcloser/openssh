@@ -2,8 +2,9 @@
 #
 # Smoke test of the built package (build it first): unpacked somewhere else,
 # every binary runs, reports the pinned OpenSSH against the pinned LibreSSL,
-# knows the security-key algorithms and P-256, negotiates neither RSA nor ECDSA
-# unless a client asks for P-256, reads the shipped ssh_config from its own
+# knows the security-key algorithms and P-256, negotiates neither RSA nor P-256
+# unless a client asks for P-256, exchanges keys over P-384 first and never
+# over X25519 alone, reads the shipped ssh_config from its own
 # prefix, executes its own ssh from scp, the agent starts through the launch
 # script, the server logs this user in with an ed25519 key and with a P-256
 # key, and every binary carries its named signature. The package is relocated
@@ -63,24 +64,27 @@ echo "› ${version}"
 [ "${version}" = "OpenSSH_${openssh_version}, LibreSSL ${libressl_version}" ] || { echo "unexpected version line" >&2; exit 1; }
 
 # 2. Security keys and P-256 in: the reasons this package exists. libcrypto
-# brings RSA into the binary too; the shipped config keeps it, and every ECDSA
-# form, out of each negotiation list, and a client asks for P-256 by naming
+# brings RSA into the binary too; the shipped config keeps it, and P-256, out
+# of each negotiation list (P-384 and P-521 lead them: the curves the NSA's
+# advisory of December 2026 does not flag), and a client asks for P-256 by naming
 # the list it wants. A "+name" or "^name" on the command line is not that: it
 # wins over the config file and extends the compiled-in defaults, RSA and the
 # other curves included, so the check pins that too, as a warning to anyone
 # tempted. ssh -G goes to a file: under pipefail a grep -q that stops reading
 # would fail the pipeline on its own.
 "${prefix}/bin/ssh" -Q key > "${work}/keys.txt"
-for alg in sk-ssh-ed25519@openssh.com ecdsa-sha2-nistp256 sk-ecdsa-sha2-nistp256@openssh.com; do
+for alg in sk-ssh-ed25519@openssh.com ecdsa-sha2-nistp256 sk-ecdsa-sha2-nistp256@openssh.com ecdsa-sha2-nistp384 ecdsa-sha2-nistp521; do
   grep -qx "${alg}" "${work}/keys.txt" || { echo "no ${alg} support" >&2; exit 1; }
 done
-accepted='pubkeyacceptedalgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519'
+accepted='pubkeyacceptedalgorithms ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com'
 "${prefix}/bin/ssh" -G example.com > "${work}/effective.txt"
 grep -qx "${accepted}" "${work}/effective.txt" || { echo "the shipped config does not pin the accepted key algorithms" >&2; exit 1; }
-if grep -E '^(pubkeyaccepted|hostkey|casignature|hostbasedaccepted)algorithms ' "${work}/effective.txt" | grep -qE 'rsa|ecdsa'; then
-  echo "RSA or ECDSA negotiated by default" >&2
+if grep -E '^(pubkeyaccepted|hostkey|casignature|hostbasedaccepted)algorithms ' "${work}/effective.txt" | grep -qE 'rsa|nistp256'; then
+  echo "RSA or P-256 negotiated by default" >&2
   exit 1
 fi
+grep -qx 'hostkeyalgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521' "${work}/effective.txt" || { echo "the shipped config does not keep the host keys in their order, P-384 and P-521 after" >&2; exit 1; }
+grep -qx 'kexalgorithms ecdh-sha2-nistp384,ecdh-sha2-nistp521,mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com' "${work}/effective.txt" || { echo "the shipped config does not pin the key exchanges" >&2; exit 1; }
 "${prefix}/bin/ssh" -G -o PubkeyAcceptedAlgorithms=ecdsa-sha2-nistp256 example.com > "${work}/effective-p256.txt"
 grep -qx 'pubkeyacceptedalgorithms ecdsa-sha2-nistp256' "${work}/effective-p256.txt" || { echo "a named list does not select P-256 alone" >&2; exit 1; }
 "${prefix}/bin/ssh" -G -o PubkeyAcceptedAlgorithms=+ecdsa-sha2-nistp256 example.com > "${work}/effective-plus.txt"
@@ -487,7 +491,8 @@ done
 # 7b. The server runs on what the shipped sshd_config states: every option
 # of the file is in `sshd -T`, as written, whatever the letters' case. Five
 # are printed in another notation than the file's: a listener with its port,
-# a time in seconds, a size in bytes, TCPKeepAlive's no as false, and
+# a time in seconds, a size in bytes, TCPKeepAlive's no as false,
+# WarnWeakCrypto's no-pq-kex as false too (the one warning the option has), and
 # AcceptEnv one name a line.
 "${prefix}/sbin/sshd" -T -h "${work}/hostkey" | tr '[:upper:]' '[:lower:]' > "${work}/sshd-T.txt"
 grep -v -e '^#' -e '^$' "${prefix}/etc/ssh/sshd_config" | tr '[:upper:]' '[:lower:]' > "${work}/sshd-stated.txt"
@@ -499,6 +504,7 @@ while read -r key value; do
     logingracetime) value="${value%s}" ;;
     rekeylimit) value="1073741824 3600" ;;
     tcpkeepalive) [ "${value}" != no ] || value=false ;;
+    warnweakcrypto) [ "${value}" != no-pq-kex ] || value=false ;;
     acceptenv)
       # Into an array: a bare ${value} would have the shell match lc_* against
       # the working directory's files.
@@ -572,6 +578,34 @@ grep -q 'Permission denied (publickey)' "${work}/ssh-p256-unasked.out" || { cat 
 grep -qx 'p256-ok' "${work}/ssh-p256.out" || { echo "no session with the P-256 key" >&2; exit 1; }
 grep -q 'Accepted publickey.*ECDSA' "${work}/sshd.log" || { cat "${work}/sshd.log" >&2; echo "sshd did not log the P-256 login" >&2; exit 1; }
 
+# 8c. A P-384 key logs in without being asked for, the server on the shipped
+# lists (the P-256 server above is stopped: one port), and the two ends settle
+# on ECDH over P-384. A client that has X25519 alone is refused at the key
+# exchange.
+kill "${sshd}" 2> /dev/null
+wait "${sshd}" 2> /dev/null || true
+"${prefix}/bin/ssh-keygen" -q -t ecdsa -b 384 -N '' -f "${work}/id_p384"
+"${prefix}/bin/ssh-keygen" -q -t ecdsa -b 384 -N '' -f "${work}/hostkey_p384"
+"${prefix}/sbin/sshd" -D -f "${prefix}/etc/ssh/sshd_config" -h "${work}/hostkey_p384" -p "${port}" -o "AuthorizedKeysFile=${work}/id_p384.pub" -o StrictModes=no -E "${work}/sshd-p384.log" &
+sshd=$!
+p384=(-F "${prefix}/etc/ssh/ssh_config" -p "${port}" -i "${work}/id_p384" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=no -o "UserKnownHostsFile=${work}/known_hosts_p384" -o ConnectTimeout=2)
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  "${prefix}/bin/ssh" -v "${p384[@]}" "$(id -un)@127.0.0.1" 'echo p384-ok' > "${work}/ssh-p384.out" 2> "${work}/ssh-p384.err" && break
+  sleep 0.5
+done
+grep -qx 'p384-ok' "${work}/ssh-p384.out" || { cat "${work}/ssh-p384.err" "${work}/sshd-p384.log" >&2; echo "no session with the P-384 key on the shipped lists" >&2; exit 1; }
+grep -q 'kex: algorithm: ecdh-sha2-nistp384' "${work}/ssh-p384.err" || { grep 'kex:' "${work}/ssh-p384.err" >&2; echo "the two ends did not settle on ECDH over P-384" >&2; exit 1; }
+if grep -qi 'post-quantum' "${work}/ssh-p384.err" "${work}/sshd-p384.log"; then
+  echo "a warning of a key exchange without a post-quantum half, on the shipped lists" >&2
+  exit 1
+fi
+grep -q 'kex: host key algorithm: ecdsa-sha2-nistp384' "${work}/ssh-p384.err" || { grep 'kex:' "${work}/ssh-p384.err" >&2; echo "the host did not prove itself with its P-384 key" >&2; exit 1; }
+if "${prefix}/bin/ssh" "${p384[@]}" -o KexAlgorithms=curve25519-sha256 "$(id -un)@127.0.0.1" 'echo x25519-alone' > "${work}/ssh-x25519.out" 2>&1; then
+  echo "the server exchanged keys over X25519 alone" >&2
+  exit 1
+fi
+grep -q 'no matching key exchange method found' "${work}/ssh-x25519.out" || { cat "${work}/ssh-x25519.out" >&2; echo "X25519 alone was not refused at the key exchange" >&2; exit 1; }
+
 # 9. Every binary carries its named signature: ad hoc in a local build, the
 # Developer ID's in a release (verify-assets asserts which). On a Developer ID
 # build the four binaries that dlopen a user-named library carry the
@@ -589,4 +623,4 @@ while read -r bin; do
   fi
 done < "${work}/binaries.txt"
 
-echo "✓ smoke: ${version} · sk-ed25519 · P-256 on request only · relocatable · scp → own ssh · agent runs · sshd logs this user in, ed25519 and P-256 · signed org.packcloser.*"
+echo "✓ smoke: ${version} · sk-ed25519 · P-256 on request only · relocatable · scp → own ssh · agent runs · sshd logs this user in, ed25519, P-256 and P-384 over ECDH P-384 · signed org.packcloser.*"

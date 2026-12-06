@@ -3,9 +3,10 @@
 # server runs as the user who installed it, never as root: it logs in that
 # user only, with that user's ~/.ssh/authorized_keys, and binds port 22 on the
 # any-address, which macOS allows below root. The algorithm lists are the
-# client's (ssh_config): ed25519 and its security-key and ML-DSA hybrid forms,
-# the post-quantum hybrid key exchanges, an AEAD cipher then CTR with an
-# encrypt-then-MAC tag.
+# client's (ssh_config), in its order and for its reason: ECDSA P-384 and
+# P-521, the ML-DSA hybrid, then ed25519 and its security-key form; ECDH over
+# P-384 and P-521 ahead of the post-quantum hybrids, X25519 alone refused; an
+# AEAD cipher then CTR with an encrypt-then-MAC tag.
 
 Port 22
 ListenAddress 0.0.0.0
@@ -52,10 +53,14 @@ TCPKeepAlive no
 UseDNS no
 LogLevel INFO
 
-CASignatureAlgorithms sk-ssh-ed25519@openssh.com,ssh-ed25519,ssh-mldsa44-ed25519
-HostKeyAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519
-PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519
-HostbasedAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519,sk-ssh-ed25519@openssh.com,ssh-mldsa44-ed25519
-KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256
+CASignatureAlgorithms ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com
+HostKeyAlgorithms ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com
+PubkeyAcceptedAlgorithms ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com
+HostbasedAcceptedAlgorithms ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com
+KexAlgorithms ecdh-sha2-nistp384,ecdh-sha2-nistp521,mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
+# OpenSSH warns of every key exchange that has no post-quantum half, which
+# ECDH over P-384, the first choice above, is: the order is the decision, and
+# a warning on each connection says nothing more.
+WarnWeakCrypto no-pq-kex
 Ciphers chacha20-poly1305@openssh.com,aes256-ctr
 MACs hmac-sha2-512-etm@openssh.com
