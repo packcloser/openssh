@@ -79,7 +79,7 @@ done
 accepted='pubkeyacceptedalgorithms ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com'
 "${prefix}/bin/ssh" -G example.com > "${work}/effective.txt"
 grep -qx "${accepted}" "${work}/effective.txt" || { echo "the shipped config does not pin the accepted key algorithms" >&2; exit 1; }
-if grep -E '^(pubkeyaccepted|hostkey|casignature|hostbasedaccepted)algorithms ' "${work}/effective.txt" | grep -qE 'rsa|nistp256'; then
+if grep -qE '^(pubkeyaccepted|hostkey|casignature|hostbasedaccepted)algorithms .*(rsa|nistp256)' "${work}/effective.txt"; then
   echo "RSA or P-256 negotiated by default" >&2
   exit 1
 fi
@@ -88,14 +88,15 @@ grep -qx 'kexalgorithms ecdh-sha2-nistp384,ecdh-sha2-nistp521,mlkem768x25519-sha
 "${prefix}/bin/ssh" -G -o PubkeyAcceptedAlgorithms=ecdsa-sha2-nistp256 example.com > "${work}/effective-p256.txt"
 grep -qx 'pubkeyacceptedalgorithms ecdsa-sha2-nistp256' "${work}/effective-p256.txt" || { echo "a named list does not select P-256 alone" >&2; exit 1; }
 "${prefix}/bin/ssh" -G -o PubkeyAcceptedAlgorithms=+ecdsa-sha2-nistp256 example.com > "${work}/effective-plus.txt"
-grep -E '^pubkeyacceptedalgorithms ' "${work}/effective-plus.txt" | grep -q 'rsa' || { echo "+ecdsa-sha2-nistp256 no longer extends the compiled-in defaults: revisit the README's advice" >&2; exit 1; }
+grep -qE '^pubkeyacceptedalgorithms .*rsa' "${work}/effective-plus.txt" || { echo "+ecdsa-sha2-nistp256 no longer extends the compiled-in defaults: revisit the README's advice" >&2; exit 1; }
 
 # 3. The shipped ssh_config is read from the package's own etc/ssh, through a
 # symlink too (a tool manager links bin/ssh from elsewhere).
-"${prefix}/bin/ssh" -G example.com | grep -qx 'ciphers chacha20-poly1305@openssh.com,aes256-ctr' || { echo "the package's ssh_config was not read" >&2; exit 1; }
+grep -qx 'ciphers chacha20-poly1305@openssh.com,aes256-ctr' "${work}/effective.txt" || { echo "the package's ssh_config was not read" >&2; exit 1; }
 mkdir -p "${work}/elsewhere"
 ln -s "${prefix}/bin/ssh" "${work}/elsewhere/ssh"
-"${work}/elsewhere/ssh" -G example.com | grep -qx 'ciphers chacha20-poly1305@openssh.com,aes256-ctr' || { echo "the package's ssh_config was not read through a symlink" >&2; exit 1; }
+"${work}/elsewhere/ssh" -G example.com > "${work}/elsewhere.txt"
+grep -qx 'ciphers chacha20-poly1305@openssh.com,aes256-ctr' "${work}/elsewhere.txt" || { echo "the package's ssh_config was not read through a symlink" >&2; exit 1; }
 
 # 3b. The include gate: with SSH_CONFIG_INCLUDE naming a file, its options are
 # read ahead of the defaults (it says Compression yes, the shipped default is
@@ -112,10 +113,10 @@ HOME="${work}/elsewhere-home" SSH_CONFIG_INCLUDE="${work}/extra_config" "${prefi
 grep -qx 'compression yes' "${work}/include-home.txt" || { echo "the SSH_CONFIG_INCLUDE file was not read with HOME elsewhere" >&2; exit 1; }
 env -u SSH_CONFIG_INCLUDE "${prefix}/bin/ssh" -G example.com > "${work}/no-include.txt" 2> "${work}/no-include.err"
 grep -qx 'compression no' "${work}/no-include.txt" || { echo "an option was read without SSH_CONFIG_INCLUDE" >&2; exit 1; }
-grep -v 'Pseudo-terminal' "${work}/no-include.err" | grep -q . && { echo "ssh -G without SSH_CONFIG_INCLUDE printed to stderr:" >&2; cat "${work}/no-include.err" >&2; exit 1; }
+grep -qv -e 'Pseudo-terminal' -e '^$' "${work}/no-include.err" && { echo "ssh -G without SSH_CONFIG_INCLUDE printed to stderr:" >&2; cat "${work}/no-include.err" >&2; exit 1; }
 SSH_CONFIG_INCLUDE="${work}/no-such-config" "${prefix}/bin/ssh" -G example.com > "${work}/include-missing.txt" 2> "${work}/include-missing.err" || { echo "a missing SSH_CONFIG_INCLUDE file is an error" >&2; exit 1; }
 grep -qx 'compression no' "${work}/include-missing.txt" || { echo "a missing SSH_CONFIG_INCLUDE file changed the options" >&2; exit 1; }
-grep -v 'Pseudo-terminal' "${work}/include-missing.err" | grep -q . && { echo "ssh -G with a missing SSH_CONFIG_INCLUDE file printed to stderr:" >&2; cat "${work}/include-missing.err" >&2; exit 1; }
+grep -qv -e 'Pseudo-terminal' -e '^$' "${work}/include-missing.err" && { echo "ssh -G with a missing SSH_CONFIG_INCLUDE file printed to stderr:" >&2; cat "${work}/include-missing.err" >&2; exit 1; }
 
 # 3c. Out of its tree, ssh refuses to run: a binary copied elsewhere finds no
 # etc/ssh above it, and would otherwise run on OpenSSH's compiled-in
