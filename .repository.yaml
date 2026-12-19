@@ -1,0 +1,12 @@
+description: "OpenSSH for macOS on Apple silicon with security keys built in: the client set, the agent and an off-by-default, user-scoped server, with LibreSSL and libfido2 linked statically, as one relocatable, attested package"
+topics:
+  - aqua
+  - fido2
+  - libfido2
+  - macos
+  - openssh
+  - security-keys
+  - ssh
+  - ssh-agent
+  - sshd
+  - yubikey
