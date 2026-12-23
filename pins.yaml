@@ -45,13 +45,13 @@ pins:
       sha256: c1012c8871d71b65872fd5ff1a9d6b0838a55683a03e85ba97479ce57129c736
   - name: libcbor
     renovate: github-tags PJK/libcbor
-    version: v0.15.1
+    version: v0.15.2
     url: https://github.com/PJK/libcbor/archive/refs/tags/${version}.tar.gz
     verify: download
     digest:
-      version: v0.15.1
-      source: 099d06d7ec4fd8f6b661c9ecefac304f19fe0db9e701c33f198230b650475e0c
-      sha256: c91d9ecbb5c85a019a0529350e5fc6c9b93375f39ae16b337059ca4fa520bc53
+      version: v0.15.2
+      source: e22c32365421ba7e12467991617f8beeeec2b0c9ed1c2ccc13e89eda06252237
+      sha256: e11834e757f856d28a4a576611cf6fc3c8cdbcc8be0398900bebe700dbf17008
   - name: libressl
     renovate: github-releases libressl/portable
     extract-version: ^v(?<version>\d+\.\d+\.\d+)$
