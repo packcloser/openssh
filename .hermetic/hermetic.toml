@@ -1,0 +1,138 @@
+# This repository's tools, resolved by hermetic (forkcloser/hermetic). The
+# tools every repository runs are limen's baseline, included below with its
+# own lock, and with the environment the recipes are run in; this file holds
+# what is this repository's own: the limen it runs, its Go toolchain, and
+# whatever else it alone needs.
+schema = 1
+platforms = ["darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64"]
+# limen is ours, and a Go patch release is the standard-library fix the pin
+# exists to receive: neither waits for the cooldown.
+cooldown = { "github:farcloser/*" = "0", "https://go.dev" = "0" }
+# The build's two knobs, set on the invocation for one run: the version a
+# rebuild is named after, and the directory the build works in.
+pass-env = ["PACKAGE_VERSION", "WORK"]
+
+[[include]]
+path = ".limen/hermetic.toml"
+frozen = true
+
+[tools.limen]
+source = "https://github.com/farcloser/limen/releases/download/{tag}/limen_{version}_{os}_{arch}.tar.gz"
+version = "0.39.0-alpha.4"
+tag = "v{version}"
+unpack = "tar.gz"
+provides = { limen = "limen{exe}", limen-lint-go = "limen-lint-go{exe}" }
+
+[tools.limen.authenticity.attestation]
+source = { repository = "farcloser/limen", id = 1286433474, owner-id = 142760738, ref = "refs/tags/{tag}" }
+signer = { workflow = "farcloser/limen/.github/workflows/release.yaml" }
+
+[tools.limen.authenticity.sigstore]
+bundle = "https://github.com/farcloser/limen/releases/download/{tag}/checksums.txt.sigstore.json"
+checksums = "https://github.com/farcloser/limen/releases/download/{tag}/checksums.txt"
+source = { repository = "farcloser/limen", id = 1286433474, owner-id = 142760738, ref = "refs/tags/{tag}" }
+signer = { workflow = "farcloser/limen/.github/workflows/release.yaml" }
+
+[tools.go]
+source = "https://go.dev/dl/go{version}.{os}-{arch}.tar.gz"
+version = "1.27.5"
+tag = "go{version}"
+versions = { github-tags = "golang/go" }
+unpack = "tar.gz"
+exclude = { "windows/amd64" = "Go signs no file for Windows: go-windows", "windows/arm64" = "Go signs no file for Windows: go-windows" }
+provides = { go = "go/bin/go", gofmt = "go/bin/gofmt" }
+
+# The fingerprint is the signing subkey's, which Google rotates.
+[tools.go.authenticity.openpgp]
+signature = "{url}.asc"
+key = "https://dl.google.com/linux/linux_signing_key.pub"
+fingerprint = "0E225917414670F4442C250DFD533C07C264648F"
+
+[tools.go-windows]
+source = "https://go.dev/dl/go{version}.{os}-{arch}.zip"
+version = "1.27.5"
+tag = "go{version}"
+versions = { github-tags = "golang/go" }
+unpack = "zip"
+exclude = { "darwin/arm64" = "signed: go", "linux/amd64" = "signed: go", "linux/arm64" = "signed: go" }
+provides = { go = "go/bin/go.exe", gofmt = "go/bin/gofmt.exe" }
+opt-out.authenticity = "Go publishes no signature for its Windows files"
+
+[tools.cmake]
+source = "https://github.com/Kitware/CMake/releases/download/{tag}/cmake-{version}-macos-universal.tar.gz"
+version = "4.5.2"
+tag = "v{version}"
+unpack = "tar.gz"
+exclude = { "linux/amd64" = "CMake is the macOS build's alone", "linux/arm64" = "CMake is the macOS build's alone", "windows/amd64" = "CMake is the macOS build's alone", "windows/arm64" = "CMake is the macOS build's alone" }
+provides = { ccmake = "cmake-{version}-macos-universal/CMake.app/Contents/bin/ccmake", cmake = "cmake-{version}-macos-universal/CMake.app/Contents/bin/cmake", cpack = "cmake-{version}-macos-universal/CMake.app/Contents/bin/cpack", ctest = "cmake-{version}-macos-universal/CMake.app/Contents/bin/ctest" }
+
+[tools.cmake.authenticity.openpgp]
+signature = "https://github.com/Kitware/CMake/releases/download/{tag}/cmake-{version}-SHA-256.txt.asc"
+checksums = "https://github.com/Kitware/CMake/releases/download/{tag}/cmake-{version}-SHA-256.txt"
+key = "https://keys.openpgp.org/vks/v1/by-fingerprint/CBA23971357C2E6590D9EFD3EC8FEF3A7BFB4EDA"
+fingerprint = "C6C265324BBEBDC350B513D02D2CEF1034921684"
+
+[artifacts.openssh-source]
+source = "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz"
+version = "10.6p2"
+
+[artifacts.openssh-source.authenticity.openpgp]
+signature = "{url}.asc"
+key = "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/RELEASE_KEY.asc"
+fingerprint = "7168B983815A5EEF59A4ADFD2A3F414E736060BA"
+
+[artifacts.libfido2-source]
+source = "https://developers.yubico.com/libfido2/Releases/libfido2-{version}.tar.gz"
+version = "1.17.0"
+versions = { github-tags = "Yubico/libfido2" }
+
+# A Yubico developer signs each release with a key of their own, listed at
+# https://developers.yubico.com/Software_Projects/Software_Signing.html by
+# its primary key. The fingerprint is the signing subkey's, of Ludvig
+# Michaelsson's key: a release another developer signs fails the lock until
+# this entry names their key.
+[artifacts.libfido2-source.authenticity.openpgp]
+signature = "{url}.sig"
+key = "https://keys.openpgp.org/vks/v1/by-fingerprint/78D997D53E9C0A2A205392ED14A19784723C9988"
+fingerprint = "B37003FF15A068A413E50B1C3D6A49E4C4E0B673"
+
+[artifacts.libressl-source]
+source = "https://github.com/libressl/portable/releases/download/{tag}/libressl-{version}.tar.gz"
+version = "4.4.1"
+tag = "v{version}"
+
+# LibreSSL publishes immutable releases: GitHub itself attests each asset to
+# the release it was uploaded to.
+[artifacts.libressl-source.authenticity]
+release = { repository = "libressl/portable", id = 21735012, owner-id = 118589746 }
+
+# GitHub serves a tag's archive from this host, which offers neither a hybrid
+# key exchange nor a long curve.
+[opt-out.tls-legacy]
+"codeload.github.com" = "it has neither a hybrid key exchange nor a long curve"
+
+[artifacts.libcbor-source]
+source = "https://github.com/PJK/libcbor/archive/refs/tags/{tag}.tar.gz"
+version = "0.15.2"
+tag = "v{version}"
+versions = { github-tags = "PJK/libcbor" }
+opt-out.authenticity = "libcbor signs nothing"
+
+# The build is Xcode's: Apple's compiler and binary tools, make, and what
+# configure and cmake ask of the system. Each is run by name, so each is named.
+[system.darwin]
+ar = "/usr/bin/ar"
+clang = "/usr/bin/clang"
+egrep = "/usr/bin/egrep"
+file = "/usr/bin/file"
+make = "/usr/bin/make"
+mandoc = "/usr/bin/mandoc"
+otool = "/usr/bin/otool"
+patch = "/usr/bin/patch"
+perl = "/usr/bin/perl"
+ranlib = "/usr/bin/ranlib"
+strings = "/usr/bin/strings"
+strip = "/usr/bin/strip"
+sw_vers = "/usr/bin/sw_vers"
+sysctl = "/usr/sbin/sysctl"
+vm_stat = "/usr/bin/vm_stat"

@@ -364,25 +364,25 @@ author and no terms: they are written out in `config/notices`.
 
 ## Version bumps
 
-Every source is a `pins.yaml` entry: OpenSSH from OpenBSD's CDN (watched
-through its directory index), libfido2, libcbor and LibreSSL from GitHub.
-Renovate proposes each bump alone, the checksum workflow brings the digest
-along (`limen pins refresh`), and CI builds and smoke-tests the result on
-every PR, so a bump can only go green on a source that downloads, verifies
-and builds. Merging and tagging stay human acts.
+Every source is an artifact of the manifest (`.hermetic/hermetic.toml`):
+OpenSSH from OpenBSD's CDN (watched through its directory index), libfido2
+from Yubico, libcbor and LibreSSL from GitHub. Renovate proposes each bump
+alone, the relock workflow brings the lock along (`hermetic lock`), and CI
+builds and smoke-tests the result on every PR, so a bump can only go green
+on a source that downloads, verifies and builds. Merging and tagging stay human acts.
 
 ## Building
 
 ```bash
-just build   # build/dist/openssh_<version>_darwin_arm64.tar.gz (macOS arm64 only)
-just test    # the smoke test, on the package relocated to a temp dir
+hermetic exec -- just build   # build/dist/openssh_<version>_darwin_arm64.tar.gz (macOS arm64 only)
+hermetic exec -- just test    # the smoke test, on the package relocated to a temp dir
 ```
 
-`just build` reads `pins.yaml`, downloads and verifies the four sources,
+`just build` takes the four sources from hermetic, which fetched and verified them,
 builds LibreSSL, libcbor and libfido2 static, applies the three patches
 under the relocation patch's guard, configures and builds OpenSSH against the static LibreSSL,
 keeps the client set, writes the configuration and the agent files, signs each
 binary under its name (Developer ID with the hardened runtime when the release
 lane exports `APPLE_SIGN_IDENTITY`, ad hoc otherwise), and packages. CMake
-comes from aqua; the compiler, the SDK's libedit and zlib are Xcode's; no
+comes from the manifest; the compiler, the SDK's libedit and zlib are Xcode's; no
 pkg-config is used (libfido2 is pointed at the libraries by directory).

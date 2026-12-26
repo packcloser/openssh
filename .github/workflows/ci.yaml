@@ -1,19 +1,20 @@
-# openssh CI (project-specific — this repo builds a C package for macOS, so
-# it diverges from the canonical baseline ci.yaml the way packcloser/curl
+# openssh CI (project-specific: this repository builds a C package for macOS,
+# so it diverges from the canonical baseline ci.yaml the way packcloser/curl
 # does). Construction rules are the same: GitHub's own actions pinned by
-# commit SHA; everything else is pinned, checksum-verified shell via hermetic +
-# just.
+# commit SHA; everything else is a pinned tool or artifact of the manifest,
+# run through hermetic and just.
 #
 # Jobs:
-#   lint  — the shared limen lint lane (shell/yaml/just/links/commits), once.
+#   lint  — the shared limen lint lane (shell/yaml/just/links/commits/tools),
+#           once. Its tools lane resolves every tool and every source again
+#           from where it is published, for every platform, and holds the
+#           result to the lock.
 #   build — the one release leg on its own runner (macos-15, arm64), then
 #           `just test` smoke-tests the package it produced, so a broken
 #           build, a stale pin or a patch that no longer applies never reaches
-#           a release. A pins.yaml bump cannot go green on a source that fails
-#           to download or verify.
-#   tools — every pin installs for real (limen's canonical job).
-#   gate  — the ONE required status check: it collapses lint, build and tools
-#           to one stable name, so the ruleset never knows this file's jobs.
+#           a release.
+#   gate  — the ONE required status check: it collapses lint and build to one
+#           stable name, so the ruleset never knows this file's jobs.
 name: ci
 
 on:
@@ -48,39 +49,32 @@ jobs:
           # against the PR's base branch, which a shallow clone lacks.
           fetch-depth: 0
 
+      # The job's caches (.github/actions/cache): attached before
+      # setup-hermetic, restored right after it, saved at the end.
+      - uses: ./.github/actions/cache
+        with:
+          mode: attach
+
       - name: Install hermetic (pinned, verified)
         uses: ./.github/actions/setup-hermetic
 
-      # hermetic's package store, keyed on the exact pins and per architecture. A
-      # warm store turns every lazy first use into a link; the fallback key
-      # keeps the tools a pin bump did not touch.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/cache
         with:
-          path: ${{ env.HERMETIC_ROOT_DIR }}/store/pkgs
-          key: aqua-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.hermetic/hermetic.yaml', '.hermetic/aqua-checksums.json', '.limen/hermetic.yaml', '.limen/hermetic-registry.yaml') }}
-          restore-keys: |
-            aqua-pkgs-${{ runner.os }}-${{ runner.arch }}-
+          mode: restore
+          linter-cache: 'true'
 
-      # The Go build and module caches: the lint lane's Go-built tools
-      # (tools/go.mod) compile cold on every run without this.
-      - id: gocache
-        run: |
-          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
-          echo "version=$(go env GOVERSION)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ steps.gocache.outputs.build }}
-            ${{ steps.gocache.outputs.mod }}
-            build/cache
-          key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.gocache.outputs.version }}-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            go-${{ runner.os }}-${{ runner.arch }}-${{ steps.gocache.outputs.version }}-
-            go-${{ runner.os }}-${{ runner.arch }}-
-
+      # The token is for the tools lane: hermetic resolves every tool again
+      # from GitHub, whose unauthenticated limit a shared runner address has
+      # spent.
       - name: Lint
-        run: just lint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: hermetic exec -- just lint
+
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/cache
+        with:
+          mode: save
 
   build:
     runs-on: macos-15
@@ -92,27 +86,24 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: ./.github/actions/cache
+        with:
+          mode: attach
+
       - name: Install hermetic (pinned, verified)
         uses: ./.github/actions/setup-hermetic
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The tools and the four source archives are trees of hermetic's store,
+      # checked against the lock before use. No Go caches: the build runs none.
+      - uses: ./.github/actions/cache
         with:
-          path: ${{ env.HERMETIC_ROOT_DIR }}/store/pkgs
-          key: aqua-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.hermetic/hermetic.yaml', '.hermetic/aqua-checksums.json', '.limen/hermetic.yaml', '.limen/hermetic-registry.yaml') }}
-          restore-keys: |
-            aqua-pkgs-${{ runner.os }}-${{ runner.arch }}-
-
-      # The pinned source archives, keyed on pins.yaml: a bump downloads and
-      # verifies anew, everything else is served from the cache.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/dl
-          key: sources-${{ hashFiles('pins.yaml') }}
+          mode: restore
+          go: 'false'
 
       - name: Build
-        run: just build
+        run: hermetic exec -- just build
       - name: Smoke-test the package
-        run: just test
+        run: hermetic exec -- just test
       # Kept a week: two runs of one commit are compared from these, and a
       # red smoke test is read from the package it failed on.
       - if: ${{ !cancelled() }}
@@ -123,36 +114,13 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # Every pin resolves. The lint and build legs link only, and a link verifies
-  # nothing: an asset that is missing from a release, or that fails its
-  # checksum, would merge green and fail at first use. One linux leg pays for
-  # the real install.
-  tools:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/cache
         with:
-          persist-credentials: false
-
-      - name: Install hermetic (pinned, verified)
-        uses: ./.github/actions/setup-hermetic
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.HERMETIC_ROOT_DIR }}/store/pkgs
-          # The same key as the other legs', so they share one store, and no
-          # fallback key: a changed pin must be a real install, which is what
-          # this job exists to prove.
-          key: aqua-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.hermetic/hermetic.yaml', '.hermetic/aqua-checksums.json', '.limen/hermetic.yaml', '.limen/hermetic-registry.yaml') }}
-
-      - name: Install every pinned tool
-        run: hermetic install
+          mode: save
 
   gate:
-    needs: [lint, build, tools]
+    needs: [lint, build]
     # always(), and the results asserted explicitly: without always() a failed
     # or cancelled dependency SKIPS this job instead of failing it, and a
     # skipped required check does not block a merge.
@@ -161,13 +129,12 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Lint, build and tools succeeded
+      - name: Lint and build succeeded
         env:
           # Via env, never interpolated into the script: the shell sees data,
           # not something the expression layer can rewrite into code.
           RESULT_LINT: ${{ needs.lint.result }}
           RESULT_BUILD: ${{ needs.build.result }}
-          RESULT_TOOLS: ${{ needs.tools.result }}
         run: |
-          printf 'lint: %s\nbuild: %s\ntools: %s\n' "$RESULT_LINT" "$RESULT_BUILD" "$RESULT_TOOLS"
-          [ "$RESULT_LINT" = "success" ] && [ "$RESULT_BUILD" = "success" ] && [ "$RESULT_TOOLS" = "success" ]
+          printf 'lint: %s\nbuild: %s\n' "$RESULT_LINT" "$RESULT_BUILD"
+          [ "$RESULT_LINT" = "success" ] && [ "$RESULT_BUILD" = "success" ]

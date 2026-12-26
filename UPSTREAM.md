@@ -3,7 +3,7 @@
 Repackaging of [OpenSSH portable](https://www.openssh.com/portable.html), released on
 OpenBSD's CDN, built for macOS as one relocatable package.
 
-- Built from: openssh-10.6p2 (`pins.yaml`, the tarball verified by sha256)
+- Built from: openssh-10.6p2 (`.hermetic/hermetic.toml`, the tarball held to the lock and to its signature)
 - Reviewed through: 10.6p2, re-read 2026-11-14. Of the sixteen files relocate.patch touches,
   10.6p2 changes two: misc.c (`mkdir_path` skips an empty path component, two lines added above
   the patch's hunk, which moves down by them) and servconf.c (the test of the GatewayPorts
