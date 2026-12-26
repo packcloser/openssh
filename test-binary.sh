@@ -20,8 +20,8 @@ cd "$(dirname "$0")"
 # include is what is tested.
 unset SSH_CONFIG_INCLUDE
 
-openssh_version="$(limen pins get openssh version)"
-libressl_version="$(limen pins get libressl version)"
+openssh_version="$(hermetic show --json openssh-source | jq -r '.tool.version')"
+libressl_version="$(hermetic show --json libressl-source | jq -r '.tool.version')"
 package_version="${PACKAGE_VERSION:-${openssh_version/p/.}}"
 name="openssh_${package_version}_darwin_arm64"
 archive="build/dist/${name}.tar.gz"

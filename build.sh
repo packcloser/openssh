@@ -5,9 +5,8 @@
 # three linked statically, Apple's clang, the SDK's libedit and zlib. libcrypto
 # is what gives the build ECDSA P-256, the one algorithm a Secure Enclave key
 # signs with; the shipped ssh_config negotiates ed25519 forms only, and a client
-# with such a key names P-256 by option. Every source is a pins.yaml entry, read
-# back with `limen pins get` and verified against its sha256 before it is
-# unpacked.
+# with such a key names P-256 by option. Every source is an artifact of the
+# manifest (.hermetic/hermetic.toml), fetched and verified by hermetic.
 #
 # The relocation patch makes the binaries find their configuration directory
 # and helpers under the prefix they run from (bin/.. or libexec/..), so the
@@ -32,42 +31,21 @@ stage="${work}/stage"
 dist="${work}/dist"
 jobs="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
-# pin <name> <field>: one value of a pins.yaml entry (version, url, sha256).
-pin() {
-  limen pins get "$1" "$2"
+# version <name>: the version of the source the manifest pins as <name>-source.
+version() {
+  hermetic show --json "$1-source" | jq -r '.tool.version'
 }
 
-# fetch <pin>: download the pin's url once into the work dir, verify against
-# the pin's sha256 always. Prints the file's path.
-fetch() {
-  local name="$1" url sum file
-  url="$(pin "${name}" url)"
-  sum="$(pin "${name}" sha256)"
-  file="${work}/dl/${name}-$(pin "${name}" version).tar.gz"
-  mkdir -p "${work}/dl"
-  if [ ! -f "${file}" ]; then
-    echo "fetching ${name}" >&2
-    curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-delay 3 -o "${file}.part" "${url}"
-    mv "${file}.part" "${file}"
-  fi
-  echo "${sum}  ${file}" | sha256sum -c - > /dev/null || {
-    echo "${name}: sha256 mismatch against pins.yaml" >&2
-    rm -f "${file}"
-    exit 1
-  }
-  echo "${file}"
-}
-
-# unpack <pin> <dir>: a fresh tree of the pin's archive at <dir>.
+# unpack <name> <dir>: a fresh tree of that source at <dir>. hermetic hands
+# over the archive it fetched, held to the lock and to what vouches for it.
 unpack() {
-  local file dir="$2"
-  file="$(fetch "$1")"
+  local dir="$2"
   rm -rf "${dir}"
   mkdir -p "${dir}"
-  tar -xzf "${file}" -C "${dir}" --strip-components=1
+  tar -xzf "$(hermetic path "$1-source")" -C "${dir}" --strip-components=1
 }
 
-openssh_version="$(pin openssh version)"
+openssh_version="$(version openssh)"
 openssh_release="${openssh_version/p/.}"
 package_version="${PACKAGE_VERSION:-${openssh_release}}"
 # The tag names the OpenSSH it packages, or a rebuild of it.
@@ -106,7 +84,7 @@ cmake_static() {
 rm -rf "${deps}" "${stage}"
 mkdir -p "${deps}" "${stage}" "${dist}"
 
-echo "libressl $(pin libressl version): libcrypto for OpenSSH and libfido2"
+echo "libressl $(version libressl): libcrypto for OpenSSH and libfido2"
 unpack libressl "${work}/src/libressl"
 # OPENSSLDIR, which libcrypto bakes in and OpenSSH never reads, defaults to
 # the absolute sysconfdir's ssl since 4.4.0, under the deps prefix in the
@@ -116,11 +94,11 @@ unpack libressl "${work}/src/libressl"
 cmake_static "${work}/src/libressl" "${work}/src/libressl/cmake-build" -DLIBRESSL_APPS=OFF -DLIBRESSL_TESTS=OFF \
   -DOPENSSLDIR:STRING=etc/ssl
 
-echo "libcbor $(pin libcbor version)"
+echo "libcbor $(version libcbor)"
 unpack libcbor "${work}/src/libcbor"
 cmake_static "${work}/src/libcbor" "${work}/src/libcbor/cmake-build" -DWITH_EXAMPLES=OFF -DWITH_TESTS=OFF
 
-echo "libfido2 $(pin libfido2 version)"
+echo "libfido2 $(version libfido2)"
 unpack libfido2 "${work}/src/libfido2"
 # libfido2 looks its libraries up through pkg-config, which the hermetic PATH
 # does not carry, and CMake would otherwise find a Homebrew one by prefix on

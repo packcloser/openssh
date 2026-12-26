@@ -14,8 +14,8 @@ package-version-test:
 notices-test:
     ./notices.sh --test
 
-# Build the package (macOS arm64 only): every source from pins.yaml, verified
-# by digest; the result is build/dist/openssh_<version>_darwin_arm64.tar.gz.
+# Build the package (macOS arm64 only): every source an artifact of the manifest,
+# verified by hermetic; the result is build/dist/openssh_<version>_darwin_arm64.tar.gz.
 # PACKAGE_VERSION=10.6.1.2 names a rebuild; the default is the pinned OpenSSH
 # version with its portable level as the third segment. Ad hoc signed unless
 # APPLE_SIGN_IDENTITY is exported (the release lane's sign job).
