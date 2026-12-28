@@ -39,7 +39,7 @@ if [ "${1:-}" = --test ]; then
  * purpose with or without fee is hereby granted, provided that the above
  * copyright notice and this permission notice appear in all copies.
  */'
-  mkdir "${cases}/plain" "${cases}/later" "${cases}/gpl" "${cases}/string" "${cases}/string-after" "${cases}/trailing" "${cases}/after-end"
+  mkdir "${cases}/dual" "${cases}/plain" "${cases}/later" "${cases}/gpl" "${cases}/string" "${cases}/string-after" "${cases}/trailing" "${cases}/after-end"
   printf '%s\nint a;\n' "${isc}" > "${cases}/plain/a.c"
   printf '#ifndef A_H\n#define A_H\n%s\n#endif\n' "${isc}" > "${cases}/later/a.h"
   printf '/*\n * Copyright (c) 2020 Someone\n * under the terms of the GNU General Public License.\n */\nint a;\n' > "${cases}/gpl/a.c"
@@ -47,8 +47,10 @@ if [ "${1:-}" = --test ]; then
   printf '%s\nstatic const char copyright[] = "Copyright (c) 1983 Second Holder";\n' "${isc}" > "${cases}/string-after/a.c"
   printf '%s\nint d; /* Copyright (c) 2021 Third Holder. */\n' "${isc}" > "${cases}/trailing/a.c"
   printf '/* %s */ /* Copyright (c) 2022 Fourth Holder */\nint a;\n' 'a comment' > "${cases}/after-end/a.c"
+  # Offered under two licences, of which MIT is one this package takes.
+  printf '/* Copyright (c) Fifth Holder. All rights reserved.\n   Licensed under the Apache 2.0 and MIT Licenses. */\nint a;\n' > "${cases}/dual/a.c"
   failed=0
-  for want in 'ok plain' 'ok later' 'stop gpl' 'stop string' 'stop string-after' 'stop trailing' 'stop after-end'; do
+  for want in 'ok dual' 'ok plain' 'ok later' 'stop gpl' 'stop string' 'stop string-after' 'stop trailing' 'stop after-end'; do
     name=${want#* }
     if "${self}" "${cases}/out" "case=${cases}/${name}" > /dev/null 2>&1; then got=ok; else got=stop; fi
     [ "${got}" = "${want% *}" ] || { echo "notices.sh: the case '${name}' gives ${got}, want ${want% *}" >&2; failed=1; }
@@ -60,7 +62,7 @@ if [ "${1:-}" = --test ]; then
     failed=1
   fi
   [ "${failed}" -eq 0 ] || exit 1
-  echo "notices.sh: 7 cases as expected"
+  echo "notices.sh: 8 cases as expected"
   exit 0
 fi
 
@@ -184,6 +186,7 @@ for pair in "$@"; do
       else if (flat ~ /public domain/) kind = "public-domain"
       else if (flat ~ /spdx-license-identifier: (bsd-2-clause|bsd-3-clause|isc|mit)/) kind = "by-reference"
       else if (flat ~ /licensed under the mit license|under the terms of the mit license/) kind = "by-reference"
+      else if (flat ~ /licensed under the apache 2\.0 and mit licenses/) kind = "by-reference"
       else if (flat ~ /governed by a bsd-style license that can be found in the license file/) kind = "by-reference"
       else if (flat ~ /licensed under the openssl license|governed by openssl license|granted according to the openssl license/) kind = "by-reference"
       else if (flat ~ /as-is.*without any express or implied warranty.*permission is granted to anyone to use this software/) kind = "zlib"

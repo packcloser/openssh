@@ -6,8 +6,14 @@
 schema = 1
 platforms = ["darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64"]
 # limen is ours, and a Go patch release is the standard-library fix the pin
-# exists to receive: neither waits for the cooldown.
-cooldown = { "github:farcloser/*" = "0", "https://go.dev" = "0" }
+# exists to receive: neither waits for the cooldown. Nor does OpenSSH, and
+# that is a protection given up: OpenBSD's CDN says of no file when it was
+# published, so hermetic cannot tell a release's age and would refuse every
+# one of them for ever. The days in which a release is found to be bad are
+# gone; what stands in their place is the signature the entry holds the
+# tarball to, the approval the bump waits on, and the patches re-read against
+# the new sources (renovate.json gives up the same, for the same reason).
+cooldown = { "github:farcloser/*" = "0", "https://go.dev" = "0", "https://cdn.openbsd.org" = "0" }
 # The build's two knobs, set on the invocation for one run: the version a
 # rebuild is named after, and the directory the build works in.
 pass-env = ["PACKAGE_VERSION", "WORK"]
@@ -74,7 +80,7 @@ fingerprint = "C6C265324BBEBDC350B513D02D2CEF1034921684"
 
 [artifacts.openssh-source]
 source = "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz"
-version = "10.6p2"
+version = "10.7p1"
 
 [artifacts.openssh-source.authenticity.openpgp]
 signature = "{url}.asc"
