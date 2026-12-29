@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   release:
-    uses: farcloser/limen/.github/workflows/limen-release-apple.yaml@bdf52e2d1b25acba95474553ca6e766465a99874 # v0.39.0-alpha.4
+    uses: farcloser/limen/.github/workflows/limen-release-apple.yaml@5779615aee8433690a137b1df39e1dbab7a1a5f7 # v0.39.0-alpha.5
     # What the called jobs need, publish's being the larger: the release and
     # its assets, keyless signing, the provenance attestations.
     permissions:
