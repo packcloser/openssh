@@ -3,12 +3,11 @@
 Repackaging of [OpenSSH portable](https://www.openssh.com/portable.html), released on
 OpenBSD's CDN, built for macOS as one relocatable package.
 
-- Built from: openssh-10.7p1 (`.hermetic/hermetic.toml`, the tarball held to the lock and to its signature)
-- The release 10.7p1 calls itself 10.7p2: `version.h` in the tarball, and at upstream's tag
-  `V_10_7_P1`, kept `SSH_PORTABLE "p2"` from 10.6p2, so `ssh -V` and the banner say
-  `OpenSSH_10.7p2`. The sources are built as released; the package is named after the release,
-  10.7.1, and `test-binary.sh` expects what this one release says. Not reported upstream
-- Reviewed through: 10.7p1, re-read 2026-12-28. 10.7p1 changes fourteen of the sixteen files
+- Built from: openssh-10.7p2 (`.hermetic/hermetic.toml`, the tarball held to the lock and to its signature)
+- 10.7p2 is 10.7p1 under the name its own `version.h` gave it (`SSH_PORTABLE "p2"`): the same
+  tarball, byte for byte (it still unpacks to `openssh-10.7p1`), and upstream's tags
+  `V_10_7_P1` and `V_10_7_P2` are one commit
+- Reviewed through: 10.7p2, re-read 2026-12-28 as 10.7p1. 10.7p1 changes fourteen of the sixteen files
   relocate.patch touches (all but readpass.c and ssh-sk-client.c), 407 hunks in all. The three
   patches change the same lines as before, and the nearest of upstream's changes are:
   - sftp.c: `main` no longer declares `cp`, three lines above the one the patch changes; the
