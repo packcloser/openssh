@@ -58,10 +58,13 @@ while read -r _ entry; do
 done < config/archive-contents
 [ -s "${work}/binaries.txt" ] || { echo "no Mach-O in the archive" >&2; exit 1; }
 
-# 1. The right OpenSSH, against the pinned LibreSSL.
+# 1. The right OpenSSH, against the pinned LibreSSL. The release 10.7p1 calls
+# itself 10.7p2: its version.h kept the portable level of 10.6p2 (UPSTREAM.md).
 version="$("${prefix}/bin/ssh" -V 2>&1)"
 echo "› ${version}"
-[ "${version}" = "OpenSSH_${openssh_version}, LibreSSL ${libressl_version}" ] || { echo "unexpected version line" >&2; exit 1; }
+said_version="${openssh_version}"
+[ "${openssh_version}" != 10.7p1 ] || said_version=10.7p2
+[ "${version}" = "OpenSSH_${said_version}, LibreSSL ${libressl_version}" ] || { echo "unexpected version line" >&2; exit 1; }
 
 # 2. Security keys and P-256 in: the reasons this package exists. libcrypto
 # brings RSA into the binary too; the shipped config keeps it, and P-256, out

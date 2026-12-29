@@ -8,7 +8,7 @@ ssh may name a file only some of them have. Applied after relocate.patch.
 
 --- a/readconf.c
 +++ b/readconf.c
-@@ -519,6 +519,35 @@
+@@ -562,6 +562,35 @@
  }
  
  /*
@@ -44,7 +44,7 @@ ssh may name a file only some of them have. Applied after relocate.patch.
   * Execute a command in a shell.
   * Return its exit status or -1 on abnormal exit.
   */
-@@ -2081,6 +2110,18 @@
+@@ -2133,6 +2162,18 @@
  				error("%s line %d: keyword %s empty argument",
  				    filename, linenum, keyword);
  				goto out;
